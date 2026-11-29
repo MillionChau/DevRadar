@@ -11,7 +11,7 @@ import { RepoHealth as RepoHealthType } from '../../types';
 import { analyticsApi } from '../../api';
 
 const REPO_RADAR_AXES: RadarAxis[] = [
-  { key: 'codeQuality', label: 'Chất lượng code' },
+  { key: 'codeQuality', label: 'Độ bảo trì' },
   { key: 'activityFrequency', label: 'Tần suất hoạt động' },
   { key: 'communityContribution', label: 'Cộng đồng' },
   { key: 'projectReputation', label: 'Danh tiếng' },
@@ -240,7 +240,7 @@ export const RepoHealth: React.FC = () => {
 
   // Find strongest and lowest metrics for dynamic analysis text
   const metricEntries = repoData ? [
-    { label: 'Chất lượng mã nguồn (Code Quality)', score: repoData.metrics.codeQuality },
+    { label: 'Mức độ bảo trì & vận hành (Maintenance)', score: repoData.metrics.codeQuality },
     { label: 'Tần suất hoạt động (Activity Frequency)', score: repoData.metrics.activityFrequency },
     { label: 'Đóng góp cộng đồng (Community Contribution)', score: repoData.metrics.communityContribution },
     { label: 'Danh tiếng dự án (Project Reputation)', score: repoData.metrics.projectReputation },
@@ -746,7 +746,7 @@ export const RepoHealth: React.FC = () => {
             <div className="lg:col-span-6 flex flex-col gap-6">
               <Card variant="default" padding="md" className="flex flex-col gap-3">
                 <h3 className="text-xs font-bold text-text-main border-b border-surface-border pb-2.5 flex items-center justify-between">
-                  <span>4 TIÊU CHUẨN CHẤT LƯỢNG MÃ NGUỒN MỞ</span>
+                  <span>4 TIÊU CHUẨN VẬN HÀNH MÃ NGUỒN MỞ</span>
                   <span className="text-[11px] font-mono font-semibold text-text-subtle">
                     {Object.values(repoData.standards).filter(Boolean).length}/4 Đạt chuẩn
                   </span>

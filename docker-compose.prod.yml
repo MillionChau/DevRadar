@@ -344,6 +344,7 @@ services:
     container_name: devradar-crawler-api
     restart: unless-stopped
     environment:
+      <<: *jwt-env
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
       MONGODB_URL: ${CRAWLER_MONGODB_URL:?CRAWLER_MONGODB_URL is required}
       MONGODB_DB_NAME: ${CRAWLER_MONGODB_DB_NAME:-github-crawler}
@@ -382,6 +383,7 @@ services:
     container_name: devradar-quality-api
     restart: unless-stopped
     environment:
+      <<: *jwt-env
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
       APP_ENV: production
       LOG_LEVEL: ${QUALITY_LOG_LEVEL:-INFO}
