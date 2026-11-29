@@ -575,7 +575,7 @@ export const AdminPosts: React.FC = () => {
                           )}
                           <div>
                             <Link
-                              to={`/feed/${p.id}`}
+                              to={`/posts/${p.id}`}
                               className="font-medium text-text-primary hover:text-primary-blue transition-colors line-clamp-1"
                             >
                               {p.title}
@@ -831,7 +831,7 @@ export const AdminPosts: React.FC = () => {
                         <td className="py-3 px-4 max-w-xs">
                           {c.postId ? (
                             <Link
-                              to={`/feed/${c.postId}`}
+                              to={`/posts/${c.postId}`}
                               className="text-xs text-primary-blue hover:underline line-clamp-1 flex items-center gap-1"
                               title={matchedPost?.title || c.postId}
                             >
@@ -1017,7 +1017,7 @@ export const AdminPosts: React.FC = () => {
                           </div>
                           {r.postId && (
                             <Link
-                              to={`/feed/${r.postId}`}
+                              to={`/posts/${r.postId}`}
                               className="inline-flex items-center gap-1 text-[11px] text-primary-blue hover:underline mt-0.5"
                             >
                               <span>Xem bài viết gốc</span>
