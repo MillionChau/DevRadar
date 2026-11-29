@@ -34,8 +34,14 @@ import { PublicProfile } from './pages/profile/PublicProfile';
 import { Bookmarks } from './pages/profile/Bookmarks';
 import { Notifications } from './pages/profile/Notifications';
 
-// Admin Pages (SCR-18, SCR-19, SCR-20, SCR-21, SCR-22)
+// Admin Pages (3 Phân hệ RBAC)
 import { AdminUsers } from './pages/admin/AdminUsers';
+import { AdminRoles } from './pages/admin/AdminRoles';
+import { AdminFunctions } from './pages/admin/AdminFunctions';
+import { AdminActions } from './pages/admin/AdminActions';
+import { AdminActivityLogs } from './pages/admin/AdminActivityLogs';
+import { AdminServices } from './pages/admin/AdminServices';
+import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { AdminPosts } from './pages/admin/AdminPosts';
 import { AdminReports } from './pages/admin/AdminReports';
 import { AdminTechReports } from './pages/admin/AdminTechReports';
@@ -47,6 +53,27 @@ import { AdminLogs } from './pages/admin/AdminLogs';
 import { ErrorState } from './components/common/ErrorState';
 // Route Guards (RBAC)
 import { ProtectedRoute } from './components/common/RouteGuard';
+import { useAuth } from './context/AuthContext';
+
+const AdminIndexRedirect: React.FC = () => {
+  const { hasModuleAccess } = useAuth();
+  const candidates = [
+    { path: '/admin/dashboard', mod: 'SYS_DASHBOARD' },
+    { path: '/admin/users', mod: 'USER_LIST' },
+    { path: '/admin/roles', mod: 'USER_GROUPS' },
+    { path: '/admin/functions', mod: 'USER_FUNCTIONS' },
+    { path: '/admin/actions', mod: 'USER_ACTIONS' },
+    { path: '/admin/activity-logs', mod: 'USER_ACTIVITY_LOGS' },
+    { path: '/admin/services', mod: 'SYS_SERVICES' },
+    { path: '/admin/crawler', mod: 'SYS_CRAWLER' },
+    { path: '/admin/techzones', mod: 'CONTENT_TECHZONES' },
+    { path: '/admin/posts', mod: 'CONTENT_POSTS' },
+    { path: '/admin/tech-reports', mod: 'CONTENT_TECH_REPORTS' },
+    { path: '/admin/reports', mod: 'CONTENT_USER_REPORTS' },
+  ];
+  const firstAllowed = candidates.find((c) => hasModuleAccess(c.mod))?.path || '/';
+  return <Navigate to={firstAllowed} replace />;
+};
 
 export const App: React.FC = () => {
   return (
@@ -58,25 +85,34 @@ export const App: React.FC = () => {
               <Routes>
           {/* Main App Shell Layout */}
           <Route element={<Layout />}>
-            {/* Public Community & Analytics Routes */}
-            <Route path="/" element={<Newsfeed />} />
-            <Route path="/trending" element={<Newsfeed />} />
-            <Route path="/following" element={<Newsfeed />} />
-            <Route path="/relevant" element={<Newsfeed />} />
-            <Route path="/posts/:id" element={<PostDetail />} />
-            <Route path="/techzones" element={<TechZones />} />
-            <Route path="/techzones/:slug" element={<TechZones />} />
-            <Route path="/leaderboard" element={<Leaderboard />} />
+            {/* Public / Dynamic RBAC Community & Analytics Routes */}
+            <Route element={<ProtectedRoute allowGuest requiredModule="SOCIAL_NEWSFEED" />}>
+              <Route path="/" element={<Newsfeed />} />
+              <Route path="/trending" element={<Newsfeed />} />
+              <Route path="/following" element={<Newsfeed />} />
+              <Route path="/relevant" element={<Newsfeed />} />
+              <Route path="/posts/:id" element={<PostDetail />} />
+              <Route path="/techzones" element={<TechZones />} />
+              <Route path="/techzones/:slug" element={<TechZones />} />
+              <Route path="/leaderboard" element={<Leaderboard />} />
+            </Route>
 
-            <Route path="/dashboard" element={<TechDashboard />} />
-            <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/analytics/repo-health" element={<RepoHealth />} />
-            <Route path="/analytics/compare" element={<TechCompare />} />
-            <Route path="/analytics/reports" element={<AnalyticsReports />} />
-            <Route path="/analytics/reports/:id" element={<ReportDetail />} />
-            <Route path="/reports/:id" element={<ReportDetail />} />
+            <Route element={<ProtectedRoute allowGuest requiredPermission="SOCIAL_ANALYTICS.VIEW" />}>
+              <Route path="/dashboard" element={<TechDashboard />} />
+              <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/analytics/repo-health" element={<RepoHealth />} />
+              <Route path="/analytics/reports" element={<AnalyticsReports />} />
+              <Route path="/analytics/reports/:id" element={<ReportDetail />} />
+              <Route path="/reports/:id" element={<ReportDetail />} />
+            </Route>
 
-            <Route path="/profile/:id" element={<PublicProfile />} />
+            <Route element={<ProtectedRoute allowGuest requiredPermission="SOCIAL_ANALYTICS.COMPARE" />}>
+              <Route path="/analytics/compare" element={<TechCompare />} />
+            </Route>
+
+            <Route element={<ProtectedRoute allowGuest requiredPermission="SOCIAL_PROFILE.VIEW_PROFILE" />}>
+              <Route path="/profile/:id" element={<PublicProfile />} />
+            </Route>
 
             {/* Direct Auth Aliases */}
             <Route path="/login" element={<Navigate to="/auth/login" replace />} />
@@ -85,25 +121,63 @@ export const App: React.FC = () => {
             <Route path="/auth/register" element={<Register />} />
             <Route path="/auth/forgot-password" element={<ForgotPassword />} />
 
-            {/* Authenticated Member Routes (Yêu cầu đăng nhập: Member, Moderator, Admin) */}
-            <Route element={<ProtectedRoute allowedRoles={['Member', 'Moderator', 'Admin']} />}>
+            {/* Authenticated Member / SocialMedia Routes */}
+            <Route element={<ProtectedRoute requiredPermission="SOCIAL_POSTS.CREATE" />}>
               <Route path="/editor/new" element={<CreatePost />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="SOCIAL_POSTS.UPDATE" />}>
               <Route path="/editor/edit/:id" element={<EditPost />} />
-              <Route path="/profile/me" element={<MyProfile />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="SOCIAL_INTERACTION.BOOKMARK" />}>
               <Route path="/bookmarks" element={<Bookmarks />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredPermission="SOCIAL_PROFILE.NOTIFICATIONS" />}>
               <Route path="/notifications" element={<Notifications />} />
             </Route>
+            <Route element={<ProtectedRoute allowedRoles={['Member', 'GithubDeveloper', 'Moderator', 'Admin']} />}>
+              <Route path="/profile/me" element={<MyProfile />} />
+            </Route>
 
-            {/* Admin Only Management Routes (Yêu cầu quyền Admin) */}
-            <Route element={<ProtectedRoute allowedRoles={['Admin']} />}>
-              <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
+            {/* Dynamic RBAC Admin Routes */}
+            <Route element={<ProtectedRoute requiredModule="SYS_DASHBOARD" />}>
+              <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="USER_GROUPS" />}>
+              <Route path="/admin/roles" element={<AdminRoles />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="USER_FUNCTIONS" />}>
+              <Route path="/admin/functions" element={<AdminFunctions />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="USER_ACTIONS" />}>
+              <Route path="/admin/actions" element={<AdminActions />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="USER_LIST" />}>
               <Route path="/admin/users" element={<AdminUsers />} />
-              <Route path="/admin/posts" element={<AdminPosts />} />
-              <Route path="/admin/tech-reports" element={<AdminTechReports />} />
-              <Route path="/admin/reports" element={<AdminReports />} />
-              <Route path="/admin/techzones" element={<AdminTechZones />} />
-              <Route path="/admin/crawler" element={<AdminCrawler />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="USER_ACTIVITY_LOGS" />}>
+              <Route path="/admin/activity-logs" element={<AdminActivityLogs />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="SYS_SERVICES" />}>
+              <Route path="/admin/services" element={<AdminServices />} />
               <Route path="/admin/logs" element={<AdminLogs />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="SYS_CRAWLER" />}>
+              <Route path="/admin/crawler" element={<AdminCrawler />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="CONTENT_TECHZONES" />}>
+              <Route path="/admin/techzones" element={<AdminTechZones />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="CONTENT_POSTS" />}>
+              <Route path="/admin/posts" element={<AdminPosts />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="CONTENT_TECH_REPORTS" />}>
+              <Route path="/admin/tech-reports" element={<AdminTechReports />} />
+            </Route>
+            <Route element={<ProtectedRoute requiredModule="CONTENT_USER_REPORTS" />}>
+              <Route path="/admin/reports" element={<AdminReports />} />
+            </Route>
+            <Route element={<ProtectedRoute allowedRoles={['Member', 'GithubDeveloper', 'Moderator', 'Admin']} />}>
+              <Route path="/admin" element={<AdminIndexRedirect />} />
             </Route>
 
             {/* 404 Catch-All */}

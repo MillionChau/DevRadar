@@ -14,8 +14,13 @@ RUN npm ci || npm install
 COPY . .
 
 # Biến môi trường lúc build:
-# Để VITE_API_BASE_URL rỗng ("") để frontend gọi relative URL cùng origin thông qua Nginx reverse proxy
-ENV VITE_API_BASE_URL=""
+# - Mặc định VITE_API_BASE_URL rỗng ("") → frontend gọi relative URL cùng origin qua Nginx reverse proxy
+#   (đúng cho mô hình Cloudflare Tunnel → Nginx :3000).
+# - Có thể ghi đè khi build: --build-arg VITE_API_BASE_URL=https://api.example.com
+ARG VITE_API_BASE_URL=""
+ARG VITE_GATEWAY_WS_URL=""
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+ENV VITE_GATEWAY_WS_URL=${VITE_GATEWAY_WS_URL}
 
 # Biên dịch ứng dụng React Vite sang static bundle
 RUN npm run build

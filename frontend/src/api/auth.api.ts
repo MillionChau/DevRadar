@@ -1,6 +1,7 @@
 import { apiClient } from './client';
 import { User, AuthResponse } from '../types';
 import { getSafeAvatarUrl } from '../utils/avatarHelper';
+import { resolveUserRole } from '../utils/roleHelper';
 
 export interface LoginPayload {
   email?: string;
@@ -58,9 +59,7 @@ export const authApi = {
   getCurrentUser: async (): Promise<User> => {
     const res = await apiClient.get<any>('/identity/api/v1/Auth/me');
     const d = res.data?.data || res.data || res;
-    const userRole = Array.isArray(d.roles) && d.roles.includes('Admin')
-      ? 'Admin'
-      : (Array.isArray(d.roles) && d.roles.includes('Moderator') ? 'Moderator' : 'Member');
+    const userRole = resolveUserRole(d.roles || d.role);
 
     const displayName = d.fullName || d.userName;
     return {
@@ -71,14 +70,15 @@ export const authApi = {
       avatarUrl: getSafeAvatarUrl(d.avatarUrl, d.userName || displayName, userRole),
       bio: d.bio || 'Thành viên DevRadar Community',
       role: userRole,
+      permissions: Array.isArray(d.permissions) ? d.permissions : [],
       reputationPoints: d.reputationPoints ?? 1200,
       createdAt: d.createdAt || new Date().toISOString(),
     };
   },
 
-  /** Cập nhật hồ sơ cá nhân (UC-08) */
-  updateProfile: async (id: string, payload: Partial<User>): Promise<any> => {
-    return apiClient.put(`/identity/api/v1/Users/${id}`, payload);
+  /** Cập nhật hồ sơ cá nhân tại Trang cá nhân (UC-08) */
+  updateProfile: async (_id: string, payload: Partial<User>): Promise<any> => {
+    return apiClient.put('/identity/api/v1/Users/me', payload);
   },
 
   /** Xem hồ sơ công khai của người dùng khác (UC-07) */

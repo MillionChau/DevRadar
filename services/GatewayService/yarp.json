@@ -97,7 +97,7 @@
             "Interval": "00:00:30",
             "Timeout": "00:00:05",
             "Policy": "ConsecutiveFailures",
-            "Path": "/swagger/index.html"
+            "Path": "/healthz"
           }
         }
       },
@@ -113,7 +113,7 @@
             "Interval": "00:00:30",
             "Timeout": "00:00:05",
             "Policy": "ConsecutiveFailures",
-            "Path": "/swagger/index.html"
+            "Path": "/healthz"
           }
         }
       },
@@ -129,7 +129,7 @@
             "Interval": "00:00:30",
             "Timeout": "00:00:05",
             "Policy": "ConsecutiveFailures",
-            "Path": "/swagger/index.html"
+            "Path": "/healthz"
           }
         }
       },
@@ -145,7 +145,7 @@
             "Interval": "00:00:30",
             "Timeout": "00:00:05",
             "Policy": "ConsecutiveFailures",
-            "Path": "/"
+            "Path": "/health"
           }
         }
       },

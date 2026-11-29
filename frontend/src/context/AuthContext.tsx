@@ -3,15 +3,21 @@ import { User, UserRole } from '../types';
 import { authApi } from '../api';
 import { recordActivity } from '../utils/activityLogger';
 import { getSafeAvatarUrl } from '../utils/avatarHelper';
+import { resolveUserRole } from '../utils/roleHelper';
 
 interface AuthContextType {
   user: User | null;
   role: UserRole;
+  permissions: string[];
+  hasPermission: (code: string) => boolean;
+  hasModuleAccess: (moduleCode: string) => boolean;
+  hasAnyAdminAccess: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => void;
   updateUser: (partial: Partial<User>) => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -32,14 +38,13 @@ function parseUserFromToken(token: string): Partial<User> | null {
       parsed.roles ||
       parsed.role ||
       parsed['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
-    const rolesList = Array.isArray(rolesClaim) ? rolesClaim : [rolesClaim].filter(Boolean);
-
-    let role: UserRole = 'Member';
-    if (rolesList.includes('Admin')) {
-      role = 'Admin';
-    } else if (rolesList.includes('Moderator')) {
-      role = 'Moderator';
-    }
+    const role = resolveUserRole(rolesClaim);
+    const permClaim = parsed.permission;
+    const permissions = Array.isArray(permClaim)
+      ? permClaim.map(String)
+      : permClaim
+      ? [String(permClaim)]
+      : [];
 
     return {
       id: parsed.sub || parsed.user_id,
@@ -47,6 +52,7 @@ function parseUserFromToken(token: string): Partial<User> | null {
       displayName: parsed.name || parsed.preferred_username,
       email: parsed.email || parsed['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'],
       role,
+      permissions,
     };
   } catch {
     return null;
@@ -103,7 +109,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const role: UserRole = user ? user.role : 'Guest';
+  const permissions: string[] = user?.permissions || [];
   const isAuthenticated = user !== null && role !== 'Guest';
+
+  const GUEST_PUBLIC_PERMISSIONS = [
+    'SOCIAL_NEWSFEED.VIEW',
+    'SOCIAL_NEWSFEED.SHARE',
+    'SOCIAL_ANALYTICS.VIEW',
+    'SOCIAL_PROFILE.VIEW_PROFILE',
+  ];
+
+  const hasPermission = (code: string): boolean => {
+    const activePerms = isAuthenticated ? permissions : GUEST_PUBLIC_PERMISSIONS;
+    return activePerms.some((p) => p.toLowerCase() === code.toLowerCase());
+  };
+
+  const hasModuleAccess = (moduleCode: string): boolean => {
+    const activePerms = isAuthenticated ? permissions : GUEST_PUBLIC_PERMISSIONS;
+    const normalized = moduleCode.toUpperCase();
+    return activePerms.some(
+      (p) => p.toUpperCase() === normalized || p.toUpperCase().startsWith(`${normalized}.`)
+    );
+  };
+
+  const hasAnyAdminAccess =
+    isAuthenticated &&
+    (role === 'Admin' ||
+      role === 'Moderator' ||
+      permissions.some((p) => /^(USER_|SYS_|CONTENT_)/i.test(p)));
+
+  const refreshUser = async () => {
+    try {
+      const liveUser = await authApi.getCurrentUser();
+      setUser(liveUser);
+      localStorage.setItem('devradar_user', JSON.stringify(liveUser));
+    } catch {
+      // ignore
+    }
+  };
 
   const login = async (email: string, password: string): Promise<boolean> => {
     const authRes = await authApi.login({ userNameOrEmail: email, password });
@@ -120,14 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Lỗi lấy thông tin qua /me, giải mã thông tin và role từ JWT Token:', err);
       const tokenUser = parseUserFromToken(authRes.accessToken);
       const resUser = (authRes as any).user;
-      const rolesList = Array.isArray(resUser?.roles) ? resUser.roles : [];
-
-      let userRole: UserRole = tokenUser?.role || 'Member';
-      if (rolesList.includes('Admin')) {
-        userRole = 'Admin';
-      } else if (rolesList.includes('Moderator')) {
-        userRole = 'Moderator';
-      }
+      const userRole = resolveUserRole(resUser?.roles || resUser?.role, tokenUser?.role || 'Member');
 
       const uname = resUser?.userName || tokenUser?.userName || email.split('@')[0];
       const dname = resUser?.fullName || tokenUser?.displayName || resUser?.userName || email.split('@')[0];
@@ -179,7 +215,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, role, isAuthenticated, isLoading, login, logout, updateUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        role,
+        permissions,
+        hasPermission,
+        hasModuleAccess,
+        hasAnyAdminAccess,
+        isAuthenticated,
+        isLoading,
+        login,
+        logout,
+        updateUser,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -1,0 +1,36 @@
+# =====================================================================
+# Cloudflare Tunnel — cấu hình kiểu "locally-managed" (Cách B: cloudflared chạy trên Windows host)
+#
+# Windows: copy file này thành  C:\Users\<user>\.cloudflared\config.yml
+#          (hoặc C:\Windows\System32\config\systemprofile\.cloudflared\config.yml khi chạy dạng service)
+#
+# Các bước tạo tunnel (PowerShell):
+#   winget install --id Cloudflare.cloudflared
+#   cloudflared tunnel login                       # mở trình duyệt, chọn domain
+#   cloudflared tunnel create devradar             # sinh <TUNNEL_ID>.json (credentials)
+#   cloudflared tunnel route dns devradar devradar.example.com
+#   cloudflared tunnel --config C:\Users\<user>\.cloudflared\config.yml run devradar   # chạy thử
+#   cloudflared service install                    # cài Windows Service (tự chạy khi khởi động)
+#
+# Cách A (khuyên dùng, không cần file này): tạo tunnel trên dashboard Zero Trust,
+# lấy token → CLOUDFLARE_TUNNEL_TOKEN trong .env → `docker compose ... --profile tunnel up -d`,
+# Public Hostname: devradar.example.com → Service: HTTP → frontend:80
+# =====================================================================
+tunnel: <TUNNEL_ID>
+credentials-file: C:\Users\<user>\.cloudflared\<TUNNEL_ID>.json
+
+# Giữ kết nối WebSocket (SignalR) ổn định
+originRequest:
+  connectTimeout: 30s
+  keepAliveTimeout: 90s
+  noHappyEyeballs: true
+
+ingress:
+  # Frontend + API Gateway + MinIO media đều đi qua Nginx (127.0.0.1:3000)
+  - hostname: devradar.example.com
+    service: http://localhost:3000
+  # (Tùy chọn) Domain API riêng khi frontend deploy trên Vercel / Cloudflare Pages
+  # - hostname: api.devradar.example.com
+  #   service: http://localhost:3000
+  # Bắt buộc: rule cuối cùng
+  - service: http_status:404

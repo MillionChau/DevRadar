@@ -168,6 +168,106 @@ export const adminApi = {
     return apiClient.delete(`/identity/api/v1/Users/${id}`);
   },
 
+  /** Lấy danh sách 5+ nhóm vai trò RBAC */
+  getRoles: async (): Promise<any> => {
+    const res = await apiClient.get<any>('/identity/api/v1/Roles');
+    return res?.data?.data || res?.data || res;
+  },
+
+  /** Thêm nhóm người dùng mới */
+  createRole: async (payload: { name: string; description?: string }): Promise<any> => {
+    const res = await apiClient.post<any>('/identity/api/v1/Roles', payload);
+    return res?.data?.data || res?.data || res;
+  },
+
+  /** Cập nhật nhóm người dùng */
+  updateRole: async (id: string, payload: { name: string; description?: string }): Promise<any> => {
+    const res = await apiClient.put<any>(`/identity/api/v1/Roles/${id}`, payload);
+    return res?.data?.data || res?.data || res;
+  },
+
+  /** Xóa nhóm người dùng (chỉ khi chưa có user nào trong role) */
+  deleteRole: async (id: string): Promise<any> => {
+    return apiClient.delete(`/identity/api/v1/Roles/${id}`);
+  },
+
+  /** Lấy cây chức năng (Menus) kèm thao tác con */
+  getMenuTree: async (): Promise<any> => {
+    const res = await apiClient.get<any>('/identity/api/v1/Menus/tree');
+    return res?.data?.data || res?.data || res;
+  },
+
+  /** Tạo mới chức năng người dùng */
+  createMenu: async (payload: {
+    code: string;
+    name: string;
+    path?: string;
+    icon?: string;
+    parentId?: string | null;
+    order?: number;
+    requiredPermission?: string;
+    isActive?: boolean;
+  }): Promise<any> => {
+    const res = await apiClient.post<any>('/identity/api/v1/Menus', payload);
+    return res?.data?.data || res?.data || res;
+  },
+
+  /** Cập nhật chức năng người dùng */
+  updateMenu: async (
+    id: string,
+    payload: {
+      name: string;
+      path?: string;
+      icon?: string;
+      parentId?: string | null;
+      order?: number;
+      requiredPermission?: string;
+      isActive?: boolean;
+    }
+  ): Promise<any> => {
+    const res = await apiClient.put<any>(`/identity/api/v1/Menus/${id}`, payload);
+    return res?.data?.data || res?.data || res;
+  },
+
+  /** Xóa chức năng người dùng */
+  deleteMenu: async (id: string): Promise<any> => {
+    return apiClient.delete(`/identity/api/v1/Menus/${id}`);
+  },
+
+  /** Thêm thao tác con cho chức năng */
+  createMenuAction: async (menuId: string, payload: { code: string; name: string; description?: string }): Promise<any> => {
+    const res = await apiClient.post<any>(`/identity/api/v1/Menus/${menuId}/actions`, payload);
+    return res?.data?.data || res?.data || res;
+  },
+
+  /** Cập nhật thao tác con */
+  updateMenuAction: async (id: string, payload: { name: string; description?: string }): Promise<any> => {
+    const res = await apiClient.put<any>(`/identity/api/v1/Menus/actions/${id}`, payload);
+    return res?.data?.data || res?.data || res;
+  },
+
+  /** Xóa thao tác con */
+  deleteMenuAction: async (id: string): Promise<any> => {
+    return apiClient.delete(`/identity/api/v1/Menus/actions/${id}`);
+  },
+
+  /** Lấy danh sách PermissionId của một nhóm */
+  getRolePermissions: async (roleId: string): Promise<string[]> => {
+    const res = await apiClient.get<any>(`/identity/api/v1/Menus/permissions/by-role/${roleId}`);
+    const data = res?.data?.data || res?.data || res;
+    return Array.isArray(data) ? data : [];
+  },
+
+  /** Cập nhật phân quyền chức năng/thao tác cho nhóm */
+  updateRolePermissions: async (roleId: string, permissionIds: string[]): Promise<any> => {
+    return apiClient.put(`/identity/api/v1/Menus/permissions/by-role/${roleId}`, { permissionIds });
+  },
+
+  /** Phân quyền vai trò RBAC cho người dùng (Admin) */
+  updateUserRole: async (id: string, role: string): Promise<any> => {
+    return apiClient.put(`/identity/api/v1/Users/${id}/role`, { role });
+  },
+
   // -------------------------------------------------------------
   // Quản lý Crawler & Thống kê Toàn Sàn (UC-75 -> UC-81)
   // -------------------------------------------------------------

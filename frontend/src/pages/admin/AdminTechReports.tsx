@@ -8,6 +8,7 @@ import { Pagination } from '../../components/common/Pagination';
 import { analyticsApi } from '../../api';
 import { toast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useAuth } from '../../context/AuthContext';
 
 interface TechReportItem {
   id: string;
@@ -28,6 +29,7 @@ interface TechReportItem {
 
 export const AdminTechReports: React.FC = () => {
   const { confirm } = useConfirm();
+  const { hasPermission } = useAuth();
   const [reports, setReports] = useState<TechReportItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'all' | 'PUBLISHED' | 'DRAFT' | 'ARCHIVED'>('all');
@@ -65,6 +67,11 @@ export const AdminTechReports: React.FC = () => {
   });
 
   const fetchReports = async () => {
+    if (!hasPermission('CONTENT_TECH_REPORTS.VIEW')) {
+      setReports([]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const res = await analyticsApi.getAdminReports({
@@ -279,14 +286,16 @@ export const AdminTechReports: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" icon="fileText" onClick={handleOpenAIModal}>
-            AI Sinh báo cáo
-          </Button>
-          <Button variant="primary" size="sm" icon="plus" onClick={handleOpenCreateModal}>
-            Tạo báo cáo mới
-          </Button>
-        </div>
+        {hasPermission('CONTENT_TECH_REPORTS.CREATE') && (
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" icon="fileText" onClick={handleOpenAIModal}>
+              AI Sinh báo cáo
+            </Button>
+            <Button variant="primary" size="sm" icon="plus" onClick={handleOpenCreateModal}>
+              Tạo báo cáo mới
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* KPI Stats Overview */}
@@ -480,42 +489,48 @@ export const AdminTechReports: React.FC = () => {
                           onClick={() => setPreviewReport(rep)}
                           title="Xem trước nội dung"
                         />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon="edit"
-                          onClick={() => handleOpenEditModal(rep)}
-                          title="Chỉnh sửa nội dung"
-                        />
-                        {rep.status !== 'PUBLISHED' ? (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => handlePublish(rep.id)}
-                            title="Duyệt xuất bản ra trang chủ"
-                            className="text-[11px] h-7 px-2"
-                          >
-                            Duyệt
-                          </Button>
-                        ) : (
+                        {hasPermission('CONTENT_TECH_REPORTS.CREATE') && (
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleHide(rep.id)}
-                            title="Ẩn bài viết khỏi cộng đồng"
-                            className="text-[11px] h-7 px-2 text-amber-400"
-                          >
-                            Ẩn
-                          </Button>
+                            icon="edit"
+                            onClick={() => handleOpenEditModal(rep)}
+                            title="Chỉnh sửa nội dung"
+                          />
                         )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon="trash"
-                          onClick={() => handleDelete(rep.id, rep.title)}
-                          title="Xóa vĩnh viễn"
-                          className="text-status-danger hover:bg-status-danger/10"
-                        />
+                        {hasPermission('CONTENT_TECH_REPORTS.PUBLISH') && (
+                          rep.status !== 'PUBLISHED' ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handlePublish(rep.id)}
+                              title="Duyệt xuất bản ra trang chủ"
+                              className="text-[11px] h-7 px-2"
+                            >
+                              Duyệt
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleHide(rep.id)}
+                              title="Ẩn bài viết khỏi cộng đồng"
+                              className="text-[11px] h-7 px-2 text-amber-400"
+                            >
+                              Ẩn
+                            </Button>
+                          )
+                        )}
+                        {hasPermission('CONTENT_TECH_REPORTS.DELETE') && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon="trash"
+                            onClick={() => handleDelete(rep.id, rep.title)}
+                            title="Xóa vĩnh viễn"
+                            className="text-status-danger hover:bg-status-danger/10"
+                          />
+                        )}
                       </div>
                     </td>
                   </tr>

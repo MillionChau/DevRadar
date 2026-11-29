@@ -10,10 +10,11 @@ interface SidebarItem {
   path: string;
   icon: IconName;
   requireAuth?: boolean;
+  visible?: boolean;
 }
 
 export const Sidebar: React.FC = () => {
-  const { role } = useAuth();
+  const { role, isAuthenticated, hasPermission, hasModuleAccess, hasAnyAdminAccess } = useAuth();
   const [techZones, setTechZones] = useState<{ name: string; path: string }[]>([
     { name: '#dotnet', path: '/techzones/dotnet' },
     { name: '#python-ai', path: '/techzones/python-ai' },
@@ -40,16 +41,16 @@ export const Sidebar: React.FC = () => {
   }, []);
 
   const exploreItems: SidebarItem[] = [
-    { label: 'Tất cả bài viết', path: '/', icon: 'home' },
-    { label: 'Đang thịnh hành', path: '/trending', icon: 'trending' },
-    { label: 'Phù hợp với bạn', path: '/following', icon: 'compass' },
-  ];
+    { label: 'Tất cả bài viết', path: '/', icon: 'home', visible: hasPermission('SOCIAL_NEWSFEED.VIEW') },
+    { label: 'Đang thịnh hành', path: '/trending', icon: 'trending', visible: hasPermission('SOCIAL_NEWSFEED.VIEW') },
+    { label: 'Phù hợp với bạn', path: '/following', icon: 'compass', visible: isAuthenticated && hasPermission('SOCIAL_NEWSFEED.VIEW') },
+  ].filter((i) => i.visible);
 
   const personalItems: SidebarItem[] = [
-    { label: 'Bài viết của tôi', path: '/profile/me', icon: 'fileText', requireAuth: true },
-    { label: 'Đã lưu', path: '/bookmarks', icon: 'bookmark', requireAuth: true },
-    { label: 'GitHub Analytics', path: '/analytics/repo-health', icon: 'radar' },
-  ];
+    { label: 'Bài viết của tôi', path: '/profile/me', icon: 'fileText', visible: isAuthenticated && hasModuleAccess('SOCIAL_PROFILE') },
+    { label: 'Đã lưu', path: '/bookmarks', icon: 'bookmark', visible: isAuthenticated && hasPermission('SOCIAL_INTERACTION.BOOKMARK') },
+    { label: 'GitHub Analytics', path: '/analytics/repo-health', icon: 'radar', visible: hasPermission('SOCIAL_ANALYTICS.VIEW') },
+  ].filter((i) => i.visible);
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-btn transition-colors ${
@@ -113,14 +114,14 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Admin Quick Link */}
-      {(role === 'Admin' || role === 'Moderator') && (
+      {hasAnyAdminAccess && (
         <>
           <div className="h-[1px] bg-surface-border" />
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-bold text-status-warning tracking-wider uppercase px-3 select-none">
               QUẢN TRỊ VIÊN
             </span>
-            <NavLink to="/admin/users" className={navClass}>
+            <NavLink to="/admin" className={navClass}>
               <AppIcon name="shield" size={16} />
               <span>Bảng điều khiển Admin</span>
             </NavLink>

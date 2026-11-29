@@ -1,5 +1,5 @@
 // User & Authentication (IdentityService)
-export type UserRole = 'Guest' | 'Member' | 'Moderator' | 'Admin';
+export type UserRole = 'Guest' | 'Member' | 'GithubDeveloper' | 'Moderator' | 'Admin';
 
 export interface User {
   id: string;
@@ -12,6 +12,7 @@ export interface User {
   bio?: string;
   headline?: string;
   role: UserRole;
+  permissions?: string[];
   reputationPoints?: number;
   reputationScore?: number;
   githubProfileUrl?: string;
