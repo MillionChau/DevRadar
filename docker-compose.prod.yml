@@ -490,10 +490,10 @@ services:
       # Đăng nhập GHCR (package private). Bỏ trống nếu package public.
       REPO_USER: ${GHCR_USERNAME:-}
       REPO_PASS: ${GHCR_TOKEN:-}
-      # Thông báo Telegram (shoutrrr): telegram://<bot_token>@telegram?chats=<chat_id>
+      # Thông báo Telegram/Discord (shoutrrr): chỉ báo khi có cập nhật hoặc lỗi
       WATCHTOWER_NOTIFICATION_URL: ${WATCHTOWER_NOTIFICATION_URL:-}
-      WATCHTOWER_NOTIFICATION_REPORT: "true"
-      WATCHTOWER_NOTIFICATIONS_LEVEL: info
+      WATCHTOWER_NOTIFICATION_REPORT: "false"
+      WATCHTOWER_NOTIFICATIONS_LEVEL: warn
       WATCHTOWER_NOTIFICATIONS_HOSTNAME: ${DEPLOY_HOSTNAME:-devradar-prod}
       WATCHTOWER_NOTIFICATION_TITLE_TAG: DevRadar
     logging: *default-logging
