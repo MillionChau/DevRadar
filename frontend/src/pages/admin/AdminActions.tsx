@@ -156,7 +156,7 @@ export const AdminActions: React.FC = () => {
                 <tr key={act.id} className="hover:bg-surface-elevated/40">
                   <td className="py-3 px-4 font-mono text-xs text-brand-secondary">{act.code}</td>
                   <td className="py-3 px-4 font-medium text-text-main">{act.name}</td>
-                  <td className="py-3 px-4 text-xs text-text-muted">{act.description || '—'}</td>
+                  <td className="py-3 px-4 text-xs text-text-muted">{act.description || '-'}</td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex items-center justify-end gap-2">
                       <Button variant="ghost" size="sm" icon="Edit" onClick={() => openEdit(act)}>Sửa</Button>

@@ -395,7 +395,7 @@ export const TechZones: React.FC = () => {
                         </span>
                       </div>
                       <span className="text-[11px] text-text-subtle">
-                        {post.createdAt} • trong{' '}
+                        {post.createdAt} - trong{' '}
                         <span className="text-brand-secondary/90 font-medium">
                           {post.techZoneName || zone.name}
                         </span>

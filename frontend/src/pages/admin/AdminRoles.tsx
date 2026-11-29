@@ -182,7 +182,7 @@ export const AdminRoles: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-text-muted text-xs max-w-md">{role.description || '—'}</td>
+                      <td className="py-3 px-4 text-text-muted text-xs max-w-md">{role.description || '-'}</td>
                       <td className="py-3 px-4 text-center font-mono text-xs">{role.usersCount}</td>
                       <td className="py-3 px-4 text-center font-mono text-xs">{role.permissionsCount}</td>
                       <td className="py-3 px-4 text-right">

@@ -117,7 +117,7 @@ export const communityApi = {
     return item;
   },
 
-  /** Đăng bài viết mới (FR-15, UC-15) — qua kiểm duyệt QualityService */
+  /** Đăng bài viết mới (FR-15, UC-15) - qua kiểm duyệt QualityService */
   createPost: async (payload: CreatePostPayload): Promise<string> => {
     const res = await apiClient.post<any>('/community/api/Posts', payload);
     return res.data || res;

@@ -217,7 +217,7 @@ export const ReportDetail: React.FC = () => {
               <AppIcon name="Eye" size={13} />
               <span>{report.views_count || 1} lượt đọc</span>
             </span>
-            <span>•</span>
+            <span>-</span>
             <span className="font-mono inline-flex items-center gap-1">
               <AppIcon name="Heart" size={13} className="text-status-danger" />
               <span>{likesCount} lượt thích</span>

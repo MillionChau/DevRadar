@@ -189,7 +189,7 @@ export const MyProfile: React.FC = () => {
                   </span>
                 )}
               </div>
-              <span className="text-xs text-text-subtle font-mono">@{user?.userName || 'developer'} • DevRadar Platform</span>
+              <span className="text-xs text-text-subtle font-mono">@{user?.userName || 'developer'} - DevRadar Platform</span>
               <p className="text-xs sm:text-sm text-text-muted mt-0.5 max-w-xl leading-relaxed">
                 {user?.bio || 'Chưa cập nhật giới thiệu cá nhân.'}
               </p>

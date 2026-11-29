@@ -155,7 +155,7 @@ export const MarkdownEditorToolbar: React.FC<MarkdownEditorToolbarProps> = ({
           className="p-1.5 rounded hover:bg-surface-elevated hover:text-text-main text-xs transition-colors"
           title="Danh sách gạch đầu dòng"
         >
-          • List
+          - List
         </button>
 
         {/* Numbered List */}

@@ -89,10 +89,10 @@ export const AdminReports: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-text-main flex items-center gap-2">
             <AppIcon name="shield" size={24} className="text-brand-primary" />
-            Quản lý báo cáo người dùng (Mock — Phụ lục 1)
+            Quản lý báo cáo người dùng (Mock - Phụ lục 1)
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            Hàng chờ tiếp nhận &amp; xử lý báo cáo vi phạm bài viết/bình luận từ người dùng (UC-62, UC-63 — dữ liệu mô phỏng theo Phụ lục tài liệu).
+            Hàng chờ tiếp nhận &amp; xử lý báo cáo vi phạm bài viết/bình luận từ người dùng (UC-62, UC-63 - dữ liệu mô phỏng theo Phụ lục tài liệu).
           </p>
         </div>
         <div className="flex items-center gap-2">

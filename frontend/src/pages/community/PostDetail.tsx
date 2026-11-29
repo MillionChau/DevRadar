@@ -518,7 +518,7 @@ export const PostDetail: React.FC = () => {
                   </span>
                 </div>
                 <span className="text-xs text-text-subtle">
-                  Xuất bản {post.createdAt || "Gần đây"} • {post.techZoneName || "Công nghệ chung"}
+                  Xuất bản {post.createdAt || "Gần đây"} - {post.techZoneName || "Công nghệ chung"}
                 </span>
               </div>
             </div>
@@ -551,7 +551,7 @@ export const PostDetail: React.FC = () => {
                   <AppIcon name="clock" size={12} className="text-text-subtle" />
                   <span>~{readingTime} phút đọc</span>
                 </span>
-                <span>•</span>
+                <span>-</span>
                 <Tooltip content="Sao chép toàn bộ mã nguồn Markdown" position="top">
                   <button
                     type="button"
@@ -932,7 +932,7 @@ export const PostDetail: React.FC = () => {
             </div>
           </div>
           <p className="text-xs text-text-muted leading-relaxed">
-            {post.author.tierTitle || 'Code Initiate'} • Thành viên tích cực cộng đồng kỹ thuật số DevRadar.
+            {post.author.tierTitle || 'Code Initiate'} - Thành viên tích cực cộng đồng kỹ thuật số DevRadar.
           </p>
           <div className="pt-2 border-t border-surface-border flex justify-between text-xs text-text-subtle">
             <span>{post.likeCount} Lượt thích</span>
@@ -965,7 +965,7 @@ export const PostDetail: React.FC = () => {
                     if (el) el.scrollIntoView({ behavior: 'smooth' });
                   }}
                 >
-                  <span className="text-brand-primary/70">{h.level === 2 ? '•' : '–'}</span>
+                  <span className="text-brand-primary/70">{h.level === 2 ? '-' : '-'}</span>
                   <span className="truncate">{h.text}</span>
                 </div>
               ))}
@@ -988,7 +988,7 @@ export const PostDetail: React.FC = () => {
                       {rel.title}
                     </h4>
                     <span className="text-[10px] text-text-subtle">
-                      {rel.likeCount || 0} Thích • {rel.commentCount || 0} Bình luận
+                      {rel.likeCount || 0} Thích - {rel.commentCount || 0} Bình luận
                     </span>
                   </Link>
                 </React.Fragment>

@@ -308,7 +308,7 @@ export const AdminPosts: React.FC = () => {
       );
 
       toast.success(
-        `Phân tích QualityService hoàn tất: Quality ${newQ}/100 • Độc hại ${(toxScore * 100).toFixed(0)}% (${tox.label || 'safe'})`,
+        `Phân tích QualityService hoàn tất: Quality ${newQ}/100 - Độc hại ${(toxScore * 100).toFixed(0)}% (${tox.label || 'safe'})`,
         'AI Quality Engine'
       );
     } catch (err) {
@@ -581,7 +581,7 @@ export const AdminPosts: React.FC = () => {
                               {p.title}
                             </Link>
                             <div className="text-xs text-text-tertiary">
-                              {p.likeCount} thích • {p.commentCount} bình luận • {p.viewCount} lượt xem
+                              {p.likeCount} thích - {p.commentCount} bình luận - {p.viewCount} lượt xem
                             </div>
                           </div>
                         </div>
@@ -838,7 +838,7 @@ export const AdminPosts: React.FC = () => {
                               <span className="truncate">{matchedPost?.title || `Bài viết #${c.postId.substring(0, 8)}...`}</span>
                             </Link>
                           ) : (
-                            <span className="text-text-tertiary text-xs">—</span>
+                            <span className="text-text-tertiary text-xs">-</span>
                           )}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
@@ -866,7 +866,7 @@ export const AdminPosts: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 text-xs text-text-tertiary whitespace-nowrap">
-                          {c.createdDate ? new Date(c.createdDate).toLocaleDateString('vi-VN') : '—'}
+                          {c.createdDate ? new Date(c.createdDate).toLocaleDateString('vi-VN') : '-'}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
@@ -1052,7 +1052,7 @@ export const AdminPosts: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 text-xs text-text-tertiary whitespace-nowrap">
-                          {r.createdDate ? new Date(r.createdDate).toLocaleDateString('vi-VN') : '—'}
+                          {r.createdDate ? new Date(r.createdDate).toLocaleDateString('vi-VN') : '-'}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">

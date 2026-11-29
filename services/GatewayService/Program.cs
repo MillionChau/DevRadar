@@ -17,7 +17,7 @@ builder.Services.AddReverseProxy()
 builder.Services.AddRateLimiter(options =>
 {
     // Phân vùng theo Bearer token (định danh phiên), fallback về IP cho guest.
-    // Gateway đứng sau proxy nên IP không tin cậy — token là khóa ổn định nhất.
+    // Gateway đứng sau proxy nên IP không tin cậy - token là khóa ổn định nhất.
     options.AddPolicy("global-rate-limit", context =>
     {
         var authHeader = context.Request.Headers.Authorization.ToString();
@@ -34,7 +34,7 @@ builder.Services.AddRateLimiter(options =>
         });
     });
 
-    // Crawler: job kéo dữ liệu nặng — giới hạn nhẹ hơn cho client ngoài
+    // Crawler: job kéo dữ liệu nặng - giới hạn nhẹ hơn cho client ngoài
     options.AddPolicy("crawler-rate-limit", context =>
     {
         var authHeader = context.Request.Headers.Authorization.ToString();
@@ -113,7 +113,7 @@ app.MapGet("/healthz", () => Results.Ok(new { status = "Healthy", service = "Gat
 
 // ===== Swagger UI tổng hợp tài liệu 5 service =====
 // Mỗi mục trỏ tới swagger.json / openapi.json của service lấy NGAY QUA route YARP
-// (gateway không tự sinh tài liệu — nó chỉ gộp và hiển thị).
+// (gateway không tự sinh tài liệu - nó chỉ gộp và hiển thị).
 app.UseSwaggerUI(options =>
 {
     options.RoutePrefix = "swagger";
@@ -122,27 +122,27 @@ app.UseSwaggerUI(options =>
     {
         new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
         {
-            Name = "Identity — người dùng, xác thực, phân quyền",
+            Name = "Identity - người dùng, xác thực, phân quyền",
             Url = "/identity/swagger/v1/swagger.json"
         },
         new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
         {
-            Name = "Community — bài viết, bình luận, báo cáo",
+            Name = "Community - bài viết, bình luận, báo cáo",
             Url = "/community/swagger/v1/swagger.json"
         },
         new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
         {
-            Name = "Notification — thông báo realtime",
+            Name = "Notification - thông báo realtime",
             Url = "/notification/swagger/v1/swagger.json"
         },
         new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
         {
-            Name = "Crawler — thu thập dữ liệu GitHub",
+            Name = "Crawler - thu thập dữ liệu GitHub",
             Url = "/crawler/openapi.json"
         },
         new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
         {
-            Name = "Quality — kiểm duyệt nội dung AI",
+            Name = "Quality - kiểm duyệt nội dung AI",
             Url = "/quality/openapi.json"
         }
     };
@@ -150,7 +150,7 @@ app.UseSwaggerUI(options =>
 
 app.MapControllers();
 
-// ===== Map YARP — phải cuối cùng =====
+// ===== Map YARP - phải cuối cùng =====
 app.MapReverseProxy();
 
 app.Run();

@@ -492,7 +492,7 @@ export const AdminLogs: React.FC = () => {
                 {systemMetrics.error_rate_pct}%
               </div>
               <div className="text-xs text-text-muted mt-1">
-                {systemMetrics.error_count} lỗi • {systemMetrics.warning_count} cảnh báo
+                {systemMetrics.error_count} lỗi - {systemMetrics.warning_count} cảnh báo
               </div>
             </Card>
 
@@ -586,7 +586,7 @@ export const AdminLogs: React.FC = () => {
                         onClick={() => setSearchQuerySystem('')}
                         className="absolute right-2 top-2 text-text-muted hover:text-text-main text-xs"
                       >
-                        ×
+                        x
                       </button>
                     )}
                   </div>
@@ -712,7 +712,7 @@ export const AdminLogs: React.FC = () => {
                           {log.message}
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap text-text-muted text-[11px]">
-                          {log.elapsed_ms != null ? `${log.elapsed_ms} ms` : '—'}
+                          {log.elapsed_ms != null ? `${log.elapsed_ms} ms` : '-'}
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap text-text-subtle text-[11px]">
                           {log.trace_id && log.trace_id !== '-' ? (
@@ -722,10 +722,10 @@ export const AdminLogs: React.FC = () => {
                               className="hover:text-brand-primary underline truncate max-w-[90px] block"
                               title={`Trace: ${log.trace_id} - Click to copy`}
                             >
-                              {log.trace_id.slice(0, 8)}…
+                              {log.trace_id.slice(0, 8)}...
                             </button>
                           ) : (
-                            '—'
+                            '-'
                           )}
                         </td>
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
@@ -936,7 +936,7 @@ export const AdminLogs: React.FC = () => {
                       onClick={() => setSearchQueryUser('')}
                       className="absolute right-2 top-2 text-text-muted hover:text-text-main text-xs"
                     >
-                      ×
+                      x
                     </button>
                   )}
                 </div>
@@ -1073,8 +1073,8 @@ export const AdminLogs: React.FC = () => {
                       </td>
 
                       {/* Target */}
-                      <td className="py-2.5 px-3 max-w-xs truncate text-xs" title={it.target_name || '—'}>
-                        <div className="font-medium text-text-main truncate">{it.target_name || '—'}</div>
+                      <td className="py-2.5 px-3 max-w-xs truncate text-xs" title={it.target_name || '-'}>
+                        <div className="font-medium text-text-main truncate">{it.target_name || '-'}</div>
                         {it.target_type && (
                           <div className="text-[10px] text-text-muted font-mono uppercase">{it.target_type}</div>
                         )}
@@ -1170,17 +1170,17 @@ export const AdminLogs: React.FC = () => {
               </div>
               <div>
                 <span className="text-text-muted">Caller IP: </span>
-                <span className="font-mono text-text-main">{selectedSystemLog.ip || '—'}</span>
+                <span className="font-mono text-text-main">{selectedSystemLog.ip || '-'}</span>
               </div>
               <div>
                 <span className="text-text-muted">Độ trễ: </span>
                 <span className="font-mono text-text-main">
-                  {selectedSystemLog.elapsed_ms != null ? `${selectedSystemLog.elapsed_ms} ms` : '—'}
+                  {selectedSystemLog.elapsed_ms != null ? `${selectedSystemLog.elapsed_ms} ms` : '-'}
                 </span>
               </div>
               <div className="col-span-2">
                 <span className="text-text-muted">Trace ID: </span>
-                <span className="font-mono text-brand-primary select-all">{selectedSystemLog.trace_id || '—'}</span>
+                <span className="font-mono text-brand-primary select-all">{selectedSystemLog.trace_id || '-'}</span>
               </div>
             </div>
 
@@ -1270,7 +1270,7 @@ export const AdminLogs: React.FC = () => {
               </div>
               <div className="col-span-2">
                 <span className="text-text-muted">Đối tượng tác động: </span>
-                <span className="font-medium text-text-main">{selectedUserLog.target_name || '—'}</span>
+                <span className="font-medium text-text-main">{selectedUserLog.target_name || '-'}</span>
                 {selectedUserLog.target_id && (
                   <span className="text-text-muted font-mono text-[11px] ml-1">({selectedUserLog.target_id})</span>
                 )}

@@ -93,44 +93,44 @@ export const TechCompare: React.FC = () => {
   const comparisonRows = [
     {
       metric: 'Điểm Sức khỏe Tổng thể (Health Score)',
-      a: t1?.health_score !== undefined ? `${t1.health_score} / 100` : '—',
-      b: t2?.health_score !== undefined ? `${t2.health_score} / 100` : '—',
+      a: t1?.health_score !== undefined ? `${t1.health_score} / 100` : '-',
+      b: t2?.health_score !== undefined ? `${t2.health_score} / 100` : '-',
       winner: (t1?.health_score ?? 0) >= (t2?.health_score ?? 0) ? 'A' : 'B',
     },
     {
       metric: 'Xếp loại Hệ sinh thái (Health Tier)',
-      a: t1?.health_level ?? '—',
-      b: t2?.health_level ?? '—',
+      a: t1?.health_level ?? '-',
+      b: t2?.health_level ?? '-',
       winner: (t1?.health_level === 'HEALTHY' || t1?.health_level === 'A+') ? 'A' : 'B',
     },
     {
       metric: 'Quy mô Kho mã Giám sát (Repositories)',
-      a: t1?.repository_count !== undefined ? `${t1.repository_count.toLocaleString()} repos` : '—',
-      b: t2?.repository_count !== undefined ? `${t2.repository_count.toLocaleString()} repos` : '—',
+      a: t1?.repository_count !== undefined ? `${t1.repository_count.toLocaleString()} repos` : '-',
+      b: t2?.repository_count !== undefined ? `${t2.repository_count.toLocaleString()} repos` : '-',
       winner: (t1?.repository_count ?? 0) >= (t2?.repository_count ?? 0) ? 'A' : 'B',
     },
     {
       metric: 'Tổng Stars GitHub Cộng đồng (Stars)',
-      a: t1?.total_stars ? `${t1.total_stars} stars` : '—',
-      b: t2?.total_stars ? `${t2.total_stars} stars` : '—',
+      a: t1?.total_stars ? `${t1.total_stars} stars` : '-',
+      b: t2?.total_stars ? `${t2.total_stars} stars` : '-',
       winner: (t1?.raw_stars ?? 0) >= (t2?.raw_stars ?? 0) ? 'A' : 'B',
     },
     {
       metric: 'Lượt Forks & Phân nhánh (Forks)',
-      a: t1?.total_forks ? `${t1.total_forks} forks` : '—',
-      b: t2?.total_forks ? `${t2.total_forks} forks` : '—',
+      a: t1?.total_forks ? `${t1.total_forks} forks` : '-',
+      b: t2?.total_forks ? `${t2.total_forks} forks` : '-',
       winner: (t1?.raw_forks ?? 0) >= (t2?.raw_forks ?? 0) ? 'A' : 'B',
     },
     {
       metric: 'Tần suất Hoạt động Commit (Cadence)',
-      a: t1?.commit_activity !== undefined ? `${t1.commit_activity} / 100` : '—',
-      b: t2?.commit_activity !== undefined ? `${t2.commit_activity} / 100` : '—',
+      a: t1?.commit_activity !== undefined ? `${t1.commit_activity} / 100` : '-',
+      b: t2?.commit_activity !== undefined ? `${t2.commit_activity} / 100` : '-',
       winner: (t1?.commit_activity ?? 0) >= (t2?.commit_activity ?? 0) ? 'A' : 'B',
     },
     {
       metric: 'Tốc độ Tăng trưởng Hàng tháng (Growth)',
-      a: t1?.growth_rate ?? '—',
-      b: t2?.growth_rate ?? '—',
+      a: t1?.growth_rate ?? '-',
+      b: t2?.growth_rate ?? '-',
       winner: (t1?.growth_rate ?? '') >= (t2?.growth_rate ?? '') ? 'A' : 'B',
     },
   ];
@@ -217,7 +217,7 @@ export const TechCompare: React.FC = () => {
             BIỂU ĐỒ DUAL RADAR 5 TRỤC ({techA} vs {techB})
           </h2>
           <span className="text-xs text-text-subtle block mt-1">
-            Đường xanh dương: <strong className="text-brand-secondary">{techA}</strong> • Đường tím: <strong className="text-brand-accent">{techB}</strong>
+            Đường xanh dương: <strong className="text-brand-secondary">{techA}</strong> - Đường tím: <strong className="text-brand-accent">{techB}</strong>
           </span>
         </div>
 

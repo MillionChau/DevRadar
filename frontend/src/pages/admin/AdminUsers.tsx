@@ -289,7 +289,7 @@ export const AdminUsers: React.FC = () => {
                     />
                     <div>
                       <div className="font-medium text-text-main">{u.displayName}</div>
-                      <div className="text-xs text-text-subtle">@{u.userName} • {u.email}</div>
+                      <div className="text-xs text-text-subtle">@{u.userName} - {u.email}</div>
                     </div>
                   </div>
                 </td>

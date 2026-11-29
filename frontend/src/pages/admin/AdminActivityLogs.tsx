@@ -127,12 +127,12 @@ export const AdminActivityLogs: React.FC = () => {
                 paged.map((item, idx) => (
                   <tr key={item.id || idx} className="hover:bg-surface-elevated/40">
                     <td className="py-3 px-4 text-xs text-text-subtle whitespace-nowrap">
-                      {item.timestamp ? new Date(item.timestamp).toLocaleString('vi-VN') : '—'}
+                      {item.timestamp ? new Date(item.timestamp).toLocaleString('vi-VN') : '-'}
                     </td>
                     <td className="py-3 px-4 font-medium text-text-main">@{item.username}</td>
                     <td className="py-3 px-4"><RoleBadge role={item.role || 'Member'} /></td>
                     <td className="py-3 px-4 text-xs text-text-main">{item.action_label}</td>
-                    <td className="py-3 px-4 text-xs text-text-muted">{item.target_name || '—'}</td>
+                    <td className="py-3 px-4 text-xs text-text-muted">{item.target_name || '-'}</td>
                     <td className="py-3 px-4">
                       <span className="text-xs px-2 py-0.5 rounded-full bg-status-success/15 text-status-success font-semibold">
                         {item.status || 'SUCCESS'}

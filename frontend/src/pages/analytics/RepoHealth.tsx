@@ -247,8 +247,8 @@ export const RepoHealth: React.FC = () => {
     { label: 'Chiều sâu công nghệ (Tech Stack Depth)', score: repoData.metrics.techStackDepth },
   ].sort((a, b) => b.score - a.score) : [];
 
-  const strongestMetric = metricEntries[0] || { label: '—', score: 0 };
-  const lowestMetric = metricEntries[metricEntries.length - 1] || { label: '—', score: 0 };
+  const strongestMetric = metricEntries[0] || { label: '-', score: 0 };
+  const lowestMetric = metricEntries[metricEntries.length - 1] || { label: '-', score: 0 };
 
   // Grade description helper
   const getGradeDesc = (grade: string) => {
@@ -678,7 +678,7 @@ export const RepoHealth: React.FC = () => {
                     </Badge>
                   )}
                   <Badge variant={repoData.overallScore >= 80 ? 'success' : 'reputation'} size="sm">
-                    {repoData.grade} • {repoData.overallScore}/100
+                    {repoData.grade} - {repoData.overallScore}/100
                   </Badge>
                   {repoDetails?.detected_frameworks?.slice(0, 5).map((fw: string) => (
                     <span key={fw} className="px-2 py-0.5 rounded text-[11px] font-mono bg-surface-elevated border border-surface-border text-text-muted">
@@ -692,7 +692,7 @@ export const RepoHealth: React.FC = () => {
                   </p>
                 )}
                 <span className="text-[11px] text-text-subtle block mt-1">
-                  Đồng bộ lần cuối: {repoData.lastCrawledAt} • Động cơ phân tích MongoDB Atlas
+                  Đồng bộ lần cuối: {repoData.lastCrawledAt} - Động cơ phân tích MongoDB Atlas
                 </span>
               </div>
             </div>

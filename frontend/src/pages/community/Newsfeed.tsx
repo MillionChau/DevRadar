@@ -648,7 +648,7 @@ export const Newsfeed: React.FC = () => {
                       </span>
                     </div>
                     <span className="text-[11px] text-text-subtle">
-                      {post.createdAt} • trong{' '}
+                      {post.createdAt} - trong{' '}
                       <span className="text-brand-secondary/90 font-medium">
                         {post.techZoneName}
                       </span>
@@ -838,12 +838,12 @@ export const Newsfeed: React.FC = () => {
                         <AppIcon name="Star" size={11} className="text-amber-400" />
                         <span>{repo.stars || repo.stargazers_count || 0}</span>
                       </span>
-                      <span>•</span>
+                      <span>-</span>
                       <span className="inline-flex items-center gap-1">
                         <AppIcon name="GitFork" size={11} className="text-text-muted" />
                         <span>{repo.forks || 0}</span>
                       </span>
-                      <span>•</span>
+                      <span>-</span>
                       <span>Ngôn ngữ: <strong className="text-brand-secondary font-mono">{repo.language || 'N/A'}</strong></span>
                     </span>
                   </div>
