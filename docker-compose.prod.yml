@@ -358,6 +358,7 @@ services:
       AI_TIMEOUT_SECONDS: ${CRAWLER_AI_TIMEOUT_SECONDS:-25.0}
       REDIS_URL: redis://redis:6379/0
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-devradar}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
     depends_on:
       redis:
         condition: service_healthy
@@ -483,7 +484,7 @@ services:
       WATCHTOWER_LABEL_ENABLE: "true"            # chỉ cập nhật container có label autoupdate
       WATCHTOWER_POLL_INTERVAL: ${WATCHTOWER_POLL_INTERVAL:-300}
       WATCHTOWER_CLEANUP: "true"                 # xóa image cũ sau khi cập nhật
-      WATCHTOWER_ROLLING_RESTART: "true"         # restart lần lượt từng container
+      WATCHTOWER_ROLLING_RESTART: "false"        # tránh lỗi compatibility với depends_on trong Compose
       WATCHTOWER_INCLUDE_RESTARTING: "true"
       WATCHTOWER_TIMEOUT: 60s
       # Đăng nhập GHCR (package private). Bỏ trống nếu package public.
@@ -495,6 +496,36 @@ services:
       WATCHTOWER_NOTIFICATIONS_LEVEL: info
       WATCHTOWER_NOTIFICATIONS_HOSTNAME: ${DEPLOY_HOSTNAME:-devradar-prod}
       WATCHTOWER_NOTIFICATION_TITLE_TAG: DevRadar
+    logging: *default-logging
+    networks: [devradar-network]
+
+  # ==================== Monitoring 24/7 (Uptime Kuma -> Discord/Telegram) ====================
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: devradar-uptime-kuma
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_BIND:-127.0.0.1}:${UPTIME_KUMA_PORT:-3001}:3001"
+    volumes:
+      - uptime_kuma_data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    logging: *default-logging
+    networks: [devradar-network]
+
+  # ==================== Đồng bộ log lỗi & trạng thái container -> Discord ====================
+  log-monitor:
+    image: python:3.12-slim
+    container_name: devradar-log-monitor
+    restart: unless-stopped
+    command: ["python", "/app/discord_log_monitor.py"]
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      DEPLOY_HOSTNAME: ${DEPLOY_HOSTNAME:-devradar-prod}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      MONITOR_POLL_INTERVAL: ${MONITOR_POLL_INTERVAL:-60}
+    volumes:
+      - ./deploy/monitor:/app:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     logging: *default-logging
     networks: [devradar-network]
 
@@ -512,3 +543,4 @@ volumes:
   redis_data:
   rabbitmq_data:
   minio_data:
+  uptime_kuma_data:
