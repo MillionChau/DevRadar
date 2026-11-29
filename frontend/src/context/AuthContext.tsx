@@ -175,7 +175,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         avatarUrl: getSafeAvatarUrl(resUser?.avatarUrl || tokenUser?.avatarUrl, uname || dname, userRole),
         bio: resUser?.bio || 'Thành viên DevRadar Community',
         role: userRole,
-        reputationPoints: resUser?.reputationPoints ?? 1200,
+        reputationPoints: resUser?.reputationPoints ?? 0,
         createdAt: resUser?.createdAt || new Date().toISOString(),
       };
       setUser(u);

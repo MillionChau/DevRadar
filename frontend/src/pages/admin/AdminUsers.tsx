@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
-import { RoleBadge, ReputationBadge } from '../../components/common/Badge';
+import { RoleBadge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { AppIcon } from '../../components/common/Icon';
 import { Pagination } from '../../components/common/Pagination';
@@ -19,7 +19,6 @@ interface ManagedUser {
   displayName: string;
   email: string;
   avatarUrl: string;
-  reputationPoints: number;
   role: UserRole;
   primaryProvider?: number;
   isBanned: boolean;
@@ -71,7 +70,6 @@ export const AdminUsers: React.FC = () => {
               displayName: dname,
               email: u.email || 'user@devradar.io',
               avatarUrl: getSafeAvatarUrl(u.avatarUrl, uname || dname, role),
-              reputationPoints: u.reputationPoints ?? 1200,
               role,
               primaryProvider: u.primaryProvider,
               isBanned: u.status === 2, // 2 = Locked/Banned
@@ -206,7 +204,7 @@ export const AdminUsers: React.FC = () => {
             User Management
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            Manage member privileges, role assignments, reputation standing, and ban enforcements.
+            Manage member privileges, role assignments, and ban enforcements.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -251,7 +249,6 @@ export const AdminUsers: React.FC = () => {
               <tr>
                 <th className="py-3 px-4 bg-surface-elevated sticky top-0 border-b border-surface-border">User</th>
                 <th className="py-3 px-4 bg-surface-elevated sticky top-0 border-b border-surface-border">Role</th>
-                <th className="py-3 px-4 bg-surface-elevated sticky top-0 border-b border-surface-border">Reputation</th>
                 <th className="py-3 px-4 bg-surface-elevated sticky top-0 border-b border-surface-border">Joined</th>
                 <th className="py-3 px-4 bg-surface-elevated sticky top-0 border-b border-surface-border">Status</th>
                 <th className="py-3 px-4 bg-surface-elevated sticky top-0 border-b border-surface-border text-right">Actions</th>
@@ -260,7 +257,7 @@ export const AdminUsers: React.FC = () => {
             <tbody className="divide-y divide-surface-border/60">
             {isLoading ? (
               <tr>
-                <td colSpan={6} className="py-12 text-center text-text-muted">
+                <td colSpan={5} className="py-12 text-center text-text-muted">
                   <div className="flex flex-col items-center gap-2">
                     <div className="w-6 h-6 border-2 border-brand-primary border-t-transparent rounded-full animate-spin" />
                     <span className="text-xs">Đang tải danh sách tài khoản từ cơ sở dữ liệu Identity...</span>
@@ -269,7 +266,7 @@ export const AdminUsers: React.FC = () => {
               </tr>
             ) : filteredUsers.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-12 text-center text-text-muted">
+                <td colSpan={5} className="py-12 text-center text-text-muted">
                   <div className="flex flex-col items-center gap-2">
                     <AppIcon name="Users" size={32} className="text-text-subtle" />
                     <span className="text-sm font-medium text-text-main">Không tìm thấy tài khoản người dùng</span>
@@ -295,9 +292,6 @@ export const AdminUsers: React.FC = () => {
                 </td>
                 <td className="py-3 px-4">
                   <RoleBadge role={u.role} />
-                </td>
-                <td className="py-3 px-4">
-                  <ReputationBadge score={u.reputationPoints} />
                 </td>
                 <td className="py-3 px-4 text-text-muted text-xs">
                   {u.joinedDate}
