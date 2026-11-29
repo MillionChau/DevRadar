@@ -1,5 +1,5 @@
 """
-DevRadar Lightweight Docker Log & Health Monitor -> Discord Webhook.
+DevRadar Security, Health & Log Monitor -> Discord Webhook (Embeds).
 Zero external dependencies (pure Python 3 stdlib over /var/run/docker.sock).
 """
 import http.client
@@ -9,18 +9,49 @@ import re
 import socket
 import time
 import urllib.request
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 
 DOCKER_SOCK = "/var/run/docker.sock"
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
-POLL_INTERVAL = int(os.getenv("MONITOR_POLL_INTERVAL", "60"))
+POLL_INTERVAL = int(os.getenv("MONITOR_POLL_INTERVAL", "30"))
 DEPLOY_HOSTNAME = os.getenv("DEPLOY_HOSTNAME", "devradar-prod")
 SELF_NAME = "devradar-log-monitor"
 IGNORE_CONTAINERS = {SELF_NAME, "devradar-minio-init"}
 
+# Ngưỡng cảnh báo bảo mật trong cửa sổ trượt (giây)
+WINDOW_SECONDS = int(os.getenv("SECURITY_WINDOW_SECONDS", "60"))
+AUTH_FAIL_THRESHOLD = int(os.getenv("AUTH_FAIL_THRESHOLD", "5"))
+RATE_LIMIT_THRESHOLD = int(os.getenv("RATE_LIMIT_THRESHOLD", "10"))
+PROBE_THRESHOLD = int(os.getenv("PROBE_THRESHOLD", "3"))
+
+COLOR_CRITICAL = 0xE74C3C
+COLOR_WARNING = 0xE67E22
+COLOR_RECOVERY = 0x2ECC71
+
 ERROR_PATTERN = re.compile(
-    r"(ALL GitHub tokens|RATE_LIMITED|EXPIRED \(401|Unhandled exception|"
+    r"(ALL GitHub tokens|RATE_LIMITED|EXPIRED \(401|Unhandled exception|UNHANDLED_EXCEPTION|"
     r"\bFATAL\b|\bCRITICAL\b|\[ERROR\]|fail:|crit:)",
+    re.IGNORECASE,
+)
+
+# Log format từ GatewayService RequestLoggingMiddleware:
+# [gateway] POST /identity/api/v1/auth/login -> 401 (12.3 ms) ip=... trace=...
+GATEWAY_REQ_PATTERN = re.compile(
+    r"\[gateway\]\s+(?P<method>[A-Z]+)\s+(?P<path>\S+)\s+->\s+(?P<status>\d{3})\b(?P<rest>.*)",
+    re.IGNORECASE,
+)
+AUTH_PATH_PATTERN = re.compile(r"/auth/(login|reset-password|refresh-token)", re.IGNORECASE)
+SENSITIVE_PATH_PATTERN = re.compile(
+    r"(/admin/|/crawl/tokens|/api/internal|/quality/relabel|/scheduler/)",
+    re.IGNORECASE,
+)
+AI_MOD_PATTERN = re.compile(
+    r"(ModerationAutoHiddenEvent|moderation\.auto_hidden|ToxicityScore\s*>\s*0\.7)",
+    re.IGNORECASE,
+)
+ACCOUNT_LOCK_PATTERN = re.compile(
+    r"(Tài khoản đã bị khoá|Tài khoản đã bị khóa|Account locked)",
     re.IGNORECASE,
 )
 
@@ -47,18 +78,18 @@ def docker_get(path: str) -> tuple[int, bytes]:
         conn.close()
 
 
-def send_discord(content: str):
-    if not DISCORD_WEBHOOK_URL or not content.strip():
+def send_discord_embeds(embeds: list[dict]):
+    if not DISCORD_WEBHOOK_URL or not embeds:
         return
-    # Discord limit: 2000 chars per message
-    chunks = [content[i : i + 1850] for i in range(0, len(content), 1850)]
-    for chunk in chunks[:3]:
+    # Discord cho phép tối đa 10 embeds mỗi request
+    for i in range(0, len(embeds), 10):
+        batch = embeds[i : i + 10]
         req = urllib.request.Request(
             DISCORD_WEBHOOK_URL,
-            data=json.dumps({"content": chunk}).encode("utf-8"),
+            data=json.dumps({"embeds": batch}).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
-                "User-Agent": "DevRadar-LogMonitor/1.0",
+                "User-Agent": "DevRadar-SecurityMonitor/2.0",
             },
             method="POST",
         )
@@ -67,6 +98,19 @@ def send_discord(content: str):
                 pass
         except Exception as e:
             print(f"[warn] Discord send failed: {e}", flush=True)
+
+
+def make_embed(title: str, description: str, color: int, fields: list[dict] | None = None) -> dict:
+    embed = {
+        "title": title[:256],
+        "description": description[:4000],
+        "color": color,
+        "footer": {"text": f"{DEPLOY_HOSTNAME} • Security & Ops Monitor"},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    if fields:
+        embed["fields"] = fields[:25]
+    return embed
 
 
 def decode_docker_logs(raw: bytes) -> list[str]:
@@ -97,15 +141,27 @@ def get_health_state(container: dict) -> str:
     return state or "unknown"
 
 
+def prune_window(dq: deque, now: int):
+    while dq and now - dq[0][0] > WINDOW_SECONDS:
+        dq.popleft()
+
+
 def main():
-    print(f"DevRadar Discord Log Monitor started (interval={POLL_INTERVAL}s)", flush=True)
+    print(f"DevRadar Security & Ops Monitor started (interval={POLL_INTERVAL}s)", flush=True)
     last_states: dict[str, str] = {}
     last_ts = int(time.time())
     sent_recent: dict[str, float] = {}
 
+    # Sliding windows lưu (timestamp, detail)
+    sec_windows: dict[str, deque] = defaultdict(deque)
+
     while True:
         now = int(time.time())
-        alerts: list[str] = []
+        embeds: list[dict] = []
+        health_lines: list[str] = []
+        error_lines: list[str] = []
+        ai_mod_lines: list[str] = []
+
         try:
             code, body = docker_get("/containers/json?all=true")
             if code == 200:
@@ -120,37 +176,140 @@ def main():
                     prev_state = last_states.get(cname)
                     if prev_state is not None and cur_state != prev_state:
                         if cur_state == "unhealthy" or cur_state.startswith("stopped"):
-                            alerts.append(f"🔴 `{cname}` chuyển trạng thái: **{prev_state} → {cur_state}**")
-                        elif prev_state in ("unhealthy",) or prev_state.startswith("stopped"):
-                            alerts.append(f"🟢 `{cname}` đã phục hồi: **{cur_state}**")
+                            health_lines.append(f"🔴 `{cname}`: **{prev_state} → {cur_state}**")
+                        elif prev_state == "unhealthy" or prev_state.startswith("stopped"):
+                            embeds.append(
+                                make_embed(
+                                    "🟢 Container Phục hồi",
+                                    f"`{cname}` đã chuyển về trạng thái **{cur_state}**.",
+                                    COLOR_RECOVERY,
+                                )
+                            )
                     last_states[cname] = cur_state
 
-                    # Tail logs since last check
-                    if c.get("State") == "running":
-                        lcode, lbody = docker_get(
-                            f"/containers/{c['Id']}/logs?stdout=1&stderr=1&since={last_ts}&timestamps=0"
-                        )
-                        if lcode == 200 and lbody:
-                            for line in decode_docker_logs(lbody):
-                                clean = line.strip()
-                                if not clean or not ERROR_PATTERN.search(clean):
-                                    continue
-                                sig = f"{cname}:{clean[:120]}"
-                                if now - sent_recent.get(sig, 0) < 300:
-                                    continue
+                    if c.get("State") != "running":
+                        continue
+
+                    lcode, lbody = docker_get(
+                        f"/containers/{c['Id']}/logs?stdout=1&stderr=1&since={last_ts}&timestamps=0"
+                    )
+                    if lcode != 200 or not lbody:
+                        continue
+
+                    for line in decode_docker_logs(lbody):
+                        clean = line.strip()
+                        if not clean:
+                            continue
+
+                        # 1. Phân tích log Gateway cho Security & Spam
+                        gw_match = GATEWAY_REQ_PATTERN.search(clean)
+                        if gw_match:
+                            status_code = int(gw_match.group("status"))
+                            path = gw_match.group("path")
+                            method = gw_match.group("method")
+                            detail = f"`{method} {path}` → **{status_code}**"
+
+                            if status_code == 429:
+                                sec_windows["rate_limit"].append((now, detail))
+                            elif status_code in (401, 403):
+                                if AUTH_PATH_PATTERN.search(path):
+                                    sec_windows["auth_fail"].append((now, detail))
+                                if SENSITIVE_PATH_PATTERN.search(path):
+                                    sec_windows["probe"].append((now, detail))
+
+                        # 2. Phát hiện tài khoản bị khóa hoặc AI tự động ẩn nội dung
+                        if ACCOUNT_LOCK_PATTERN.search(clean):
+                            sec_windows["auth_fail"].append((now, f"`{cname}`: {clean[:140]}"))
+
+                        if AI_MOD_PATTERN.search(clean):
+                            sig = f"aimod:{clean[:100]}"
+                            if now - sent_recent.get(sig, 0) >= 120:
                                 sent_recent[sig] = now
-                                alerts.append(f"⚠️ `{cname}`: `{clean[:280]}`")
+                                ai_mod_lines.append(f"🛡️ `{cname}`: `{clean[:220]}`")
+
+                        # 3. Lỗi hệ thống nghiêm trọng / Token Pool
+                        if ERROR_PATTERN.search(clean):
+                            sig = f"err:{cname}:{clean[:120]}"
+                            if now - sent_recent.get(sig, 0) >= 300:
+                                sent_recent[sig] = now
+                                error_lines.append(f"⚠️ `{cname}`: `{clean[:240]}`")
+
             last_ts = now
         except Exception as e:
             print(f"[error] Monitor loop failed: {e}", flush=True)
 
-        # Prune old dedup keys
+        # Kiểm tra ngưỡng các cửa sổ trượt bảo mật
+        for key in ("auth_fail", "rate_limit", "probe"):
+            prune_window(sec_windows[key], now)
+
+        if len(sec_windows["auth_fail"]) >= AUTH_FAIL_THRESHOLD and now - sent_recent.get("sec:auth_fail", 0) >= 180:
+            sent_recent["sec:auth_fail"] = now
+            samples = "\n".join(x[1] for x in list(sec_windows["auth_fail"])[-6:])
+            embeds.append(
+                make_embed(
+                    "🚨 KHẨN CẤP: Bất thường Đăng nhập / Brute-Force",
+                    f"Phát hiện **{len(sec_windows['auth_fail'])}** lần thất bại xác thực/khóa tài khoản trong {WINDOW_SECONDS}s gần nhất.",
+                    COLOR_CRITICAL,
+                    [{"name": "Mẫu sự kiện gần nhất", "value": samples[:1024], "inline": False}],
+                )
+            )
+
+        if len(sec_windows["rate_limit"]) >= RATE_LIMIT_THRESHOLD and now - sent_recent.get("sec:rate_limit", 0) >= 180:
+            sent_recent["sec:rate_limit"] = now
+            samples = "\n".join(x[1] for x in list(sec_windows["rate_limit"])[-6:])
+            embeds.append(
+                make_embed(
+                    "⚠️ CẢNH BÁO SPAM / FLOOD: Kích hoạt Rate Limit (429)",
+                    f"Gateway đã chặn **{len(sec_windows['rate_limit'])}** request vượt ngưỡng trong {WINDOW_SECONDS}s gần nhất.",
+                    COLOR_WARNING,
+                    [{"name": "Endpoint bị spam", "value": samples[:1024], "inline": False}],
+                )
+            )
+
+        if len(sec_windows["probe"]) >= PROBE_THRESHOLD and now - sent_recent.get("sec:probe", 0) >= 180:
+            sent_recent["sec:probe"] = now
+            samples = "\n".join(x[1] for x in list(sec_windows["probe"])[-6:])
+            embeds.append(
+                make_embed(
+                    "🚨 KHẨN CẤP BẢO MẬT: Dò quét / Truy cập trái phép API nhạy cảm",
+                    f"Phát hiện **{len(sec_windows['probe'])}** lượt truy cập bị từ chối (401/403) vào endpoint Admin/Internal trong {WINDOW_SECONDS}s.",
+                    COLOR_CRITICAL,
+                    [{"name": "Chi tiết", "value": samples[:1024], "inline": False}],
+                )
+            )
+
+        if health_lines:
+            embeds.append(
+                make_embed(
+                    "🔴 KHẨN CẤP HẠ TẦNG: Container gặp sự cố",
+                    "\n".join(health_lines[:10]),
+                    COLOR_CRITICAL,
+                )
+            )
+
+        if ai_mod_lines:
+            embeds.append(
+                make_embed(
+                    "🛡️ KIỂM DUYỆT AI: Tự động phát hiện nội dung vi phạm",
+                    "\n".join(ai_mod_lines[:8]),
+                    COLOR_WARNING,
+                )
+            )
+
+        if error_lines:
+            embeds.append(
+                make_embed(
+                    "⚠️ Lỗi Hệ thống / Crawler Token",
+                    "\n".join(error_lines[:8]),
+                    COLOR_CRITICAL,
+                )
+            )
+
+        # Dọn dẹp bộ nhớ dedup
         sent_recent = {k: v for k, v in sent_recent.items() if now - v < 600}
 
-        if alerts:
-            ts_str = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S")
-            header = f"**[{DEPLOY_HOSTNAME}]** Log & Health Alert (`{ts_str}`)\n"
-            send_discord(header + "\n".join(alerts[:12]))
+        if embeds:
+            send_discord_embeds(embeds)
 
         time.sleep(POLL_INTERVAL)
 
