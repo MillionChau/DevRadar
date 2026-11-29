@@ -393,7 +393,7 @@ export const Header: React.FC = () => {
               </button>
 
               {showUserMenu && (
-                <div className="absolute right-0 mt-2 w-56 bg-surface-card border border-surface-border rounded-card shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95">
+                <div className="absolute right-0 mt-2 w-64 bg-surface-card border border-surface-border rounded-card shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95">
                   <div className="px-3 py-2 border-b border-surface-border mb-1">
                     <p className="text-xs font-bold text-text-main truncate">{user.displayName || user.userName}</p>
                     <p className="text-[11px] text-text-muted truncate">{user.email}</p>

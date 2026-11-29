@@ -11,7 +11,7 @@ import { communityApi, analyticsApi, authApi } from '../../api';
 import { communityHub } from '../../api/signalr.service';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { getSafeAvatarUrl } from '../../utils/avatarHelper';
+import { getSafeAvatarUrl, resolveAuthorFromProfile } from '../../utils/avatarHelper';
 
 interface TechHealthItem {
   name: string;
@@ -143,41 +143,42 @@ export const Newsfeed: React.FC = () => {
             );
           }
 
-          // Enrich avatars with IdentityService profiles or safe dynamic avatars
-          const authorIds = Array.from(new Set(items.map((p) => p.authorId).filter((id): id is string => Boolean(id))));
-          if (authorIds.length > 0) {
-            Promise.allSettled(
-              authorIds.map((aId) => authApi.getUserPublicProfile(aId))
-            ).then((results) => {
-              const avatarMap = new Map<string, string>();
-              results.forEach((r) => {
-                if (r.status === 'fulfilled' && r.value) {
-                  const prof = r.value;
-                  if (prof.id && prof.avatarUrl) {
-                    avatarMap.set(prof.id, prof.avatarUrl);
+          const enrichBatchAuthors = (batch: Post[]) => {
+            const authorIds = Array.from(new Set(batch.map((p) => p.authorId).filter((id): id is string => Boolean(id))));
+            if (authorIds.length === 0) return;
+            Promise.allSettled(authorIds.map((aId) => authApi.getUserPublicProfile(aId)))
+              .then((results) => {
+                const profileMap = new Map<string, ReturnType<typeof resolveAuthorFromProfile>>();
+                results.forEach((r, idx) => {
+                  if (r.status === 'fulfilled' && r.value) {
+                    const prof = r.value;
+                    const key = prof.id || authorIds[idx];
+                    if (key) {
+                      profileMap.set(key, resolveAuthorFromProfile(prof, { id: key }));
+                    }
                   }
-                }
-              });
+                });
 
-              if (avatarMap.size > 0 && isMounted) {
-                setPosts((prev) =>
-                  prev.map((p) => {
-                    const realAvatar = p.authorId ? avatarMap.get(p.authorId) : undefined;
-                    if (realAvatar) {
+                if (profileMap.size > 0 && isMounted) {
+                  setPosts((prev) =>
+                    prev.map((p) => {
+                      const resolved = p.authorId ? profileMap.get(p.authorId) : undefined;
+                      if (!resolved) return p;
                       return {
                         ...p,
                         author: {
                           ...p.author,
-                          avatarUrl: realAvatar,
+                          displayName: resolved.displayName,
+                          userName: resolved.userName,
+                          avatarUrl: resolved.avatarUrl,
                         },
                       };
-                    }
-                    return p;
-                  })
-                );
-              }
-            }).catch(() => {});
-          }
+                    })
+                  );
+                }
+              })
+              .catch(() => {});
+          };
 
           setPosts(items.map((p) => ({
             ...p,
@@ -186,6 +187,7 @@ export const Newsfeed: React.FC = () => {
               avatarUrl: getSafeAvatarUrl(p.author.avatarUrl, p.author.userName || p.author.displayName, 'Member'),
             },
           })));
+          enrichBatchAuthors(items);
           setNextCursor(res.nextCursor || null);
           // Điều kiện còn bài viết: Phải có nextCursor hợp lệ VÀ backend còn bài VÀ danh sách lọc không bị rỗng
           const canHaveMore = Boolean(res.nextCursor) && (res.hasMore !== undefined ? res.hasMore : items.length >= 20);
@@ -388,6 +390,28 @@ export const Newsfeed: React.FC = () => {
 
       if (uniqueItems.length > 0) {
         setPosts((prev) => [...prev, ...uniqueItems]);
+        const loadMoreAuthorIds = Array.from(new Set(uniqueItems.map((p) => p.authorId).filter((id): id is string => Boolean(id))));
+        if (loadMoreAuthorIds.length > 0) {
+          Promise.allSettled(loadMoreAuthorIds.map((aId) => authApi.getUserPublicProfile(aId)))
+            .then((results) => {
+              const profileMap = new Map<string, ReturnType<typeof resolveAuthorFromProfile>>();
+              results.forEach((r, idx) => {
+                if (r.status === 'fulfilled' && r.value) {
+                  const key = r.value.id || loadMoreAuthorIds[idx];
+                  if (key) profileMap.set(key, resolveAuthorFromProfile(r.value, { id: key }));
+                }
+              });
+              if (profileMap.size > 0) {
+                setPosts((prev) =>
+                  prev.map((p) => {
+                    const resolved = p.authorId ? profileMap.get(p.authorId) : undefined;
+                    return resolved ? { ...p, author: { ...p.author, ...resolved } } : p;
+                  })
+                );
+              }
+            })
+            .catch(() => {});
+        }
         pageRef.current += 1;
         setNextCursor(newNextCursor);
         setHasMore(newHasMore);

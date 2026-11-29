@@ -39,7 +39,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'dropdown', 
               key={opt.value}
               type="button"
               onClick={() => setTheme(opt.value)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium rounded transition-all whitespace-nowrap ${
                 isActive
                   ? 'bg-surface-card text-brand-primary shadow-sm font-semibold'
                   : 'text-text-muted hover:text-text-main'

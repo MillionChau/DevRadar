@@ -12,7 +12,7 @@ import { Comment, Post } from '../../types';
 import { communityApi, authApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { getSafeAvatarUrl } from '../../utils/avatarHelper';
+import { getSafeAvatarUrl, resolveAuthorFromProfile } from '../../utils/avatarHelper';
 
 export const PostDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -133,24 +133,27 @@ export const PostDetail: React.FC = () => {
           // Làm giàu avatar & thông tin tác giả thực tế từ authApi hoặc current user context
           const currentAuthorId = data.authorId || data.createdBy;
           if (currentAuthorId) {
-            if (user && user.id === currentAuthorId && user.avatarUrl) {
+            if (user && user.id === currentAuthorId) {
               setPost((prev) => prev ? {
                 ...prev,
                 author: {
                   ...prev.author,
-                  avatarUrl: user.avatarUrl || prev.author.avatarUrl,
+                  userName: user.userName || prev.author.userName,
                   displayName: user.displayName || user.fullName || prev.author.displayName,
+                  avatarUrl: getSafeAvatarUrl(user.avatarUrl || prev.author.avatarUrl, user.userName || user.displayName, user.role || 'Member'),
                 }
               } : null);
             } else {
               authApi.getUserPublicProfile(currentAuthorId).then((prof) => {
-                if (prof && prof.avatarUrl) {
+                if (prof) {
+                  const resolved = resolveAuthorFromProfile(prof, { id: currentAuthorId });
                   setPost((prev) => prev ? {
                     ...prev,
                     author: {
                       ...prev.author,
-                      avatarUrl: prof.avatarUrl || prev.author.avatarUrl,
-                      displayName: prof.fullName || prof.userName || prev.author.displayName,
+                      displayName: resolved.displayName,
+                      userName: resolved.userName,
+                      avatarUrl: resolved.avatarUrl,
                     }
                   } : null);
                 }
@@ -229,11 +232,7 @@ export const PostDetail: React.FC = () => {
                 try {
                   const prof = await authApi.getUserPublicProfile(aId);
                   if (prof) {
-                    profileMap[aId] = {
-                      displayName: prof.fullName || prof.userName || `Dev_${aId.substring(0, 6)}`,
-                      userName: prof.userName || 'developer',
-                      avatarUrl: prof.avatarUrl,
-                    };
+                    profileMap[aId] = resolveAuthorFromProfile(prof, { id: aId });
                   }
                 } catch {
                   // Fallback
@@ -497,27 +496,27 @@ export const PostDetail: React.FC = () => {
       <div className="flex-1 min-w-0 flex flex-col gap-6">
         <Card variant="default" padding="lg" className="flex flex-col gap-6">
           {/* Post Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-surface-border">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-border">
+            <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
               <img
                 src={getSafeAvatarUrl(post.author.avatarUrl, post.author.userName || post.author.displayName, 'Member')}
                 alt={post.author.displayName}
-                className="w-10 h-10 rounded-full border border-surface-border object-cover"
+                className="w-10 h-10 rounded-full border border-surface-border object-cover shrink-0"
               />
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <Link to={`/profile/${post.author.id || post.author.userName}`} className="text-sm font-bold text-text-main hover:text-brand-primary transition-colors">
                     {post.author.displayName || post.author.userName}
                   </Link>
-                  <Badge variant="tech" size="sm" icon="Star" className="font-medium text-[11px] py-0 px-2 bg-brand-primary/10 text-brand-secondary border-brand-primary/20">
+                  <Badge variant="tech" size="sm" icon="Star" className="font-medium text-[11px] py-0 px-2 bg-brand-primary/10 text-brand-secondary border-brand-primary/20 whitespace-nowrap shrink-0">
                     {(post.author.tierBadge || 'Tân thủ').replace(/^[^\w\s\u00C0-\u1EF9]+/u, '').trim()}
                   </Badge>
-                  <span className="text-xs font-mono font-medium text-text-subtle flex items-center gap-1" title="Điểm uy tín & đóng góp">
+                  <span className="text-xs font-mono font-medium text-text-subtle flex items-center gap-1 whitespace-nowrap shrink-0" title="Điểm uy tín & đóng góp">
                     <AppIcon name="Zap" size={13} className="text-status-warning" />
                     <span>{(post.author.reputationPoints ?? 0).toLocaleString()} Điểm</span>
                   </span>
                 </div>
-                <span className="text-xs text-text-subtle">
+                <span className="block text-xs text-text-subtle mt-0.5">
                   Xuất bản {post.createdAt || "Gần đây"} - {post.techZoneName || "Công nghệ chung"}
                 </span>
               </div>
@@ -527,6 +526,7 @@ export const PostDetail: React.FC = () => {
               variant="secondary"
               size="sm"
               icon="plus"
+              className="shrink-0 self-start sm:self-auto whitespace-nowrap"
               tooltip="Theo dõi tác giả để nhận thông báo bài viết mới"
             >
               Theo dõi

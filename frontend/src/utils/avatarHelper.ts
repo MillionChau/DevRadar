@@ -29,3 +29,28 @@ export const getSafeAvatarUrl = (
   // Generate dynamic unique avatar from username / displayName / seed
   return getDeterministicAvatar(fallbackSeed || 'user', role);
 };
+
+export interface ResolvedAuthorInfo {
+  displayName: string;
+  userName: string;
+  avatarUrl: string;
+}
+
+/**
+ * Chuẩn hóa thông tin tác giả từ IdentityService public profile để đồng nhất tên và avatar ở mọi màn hình.
+ */
+export const resolveAuthorFromProfile = (
+  profile: any,
+  fallback?: { displayName?: string; userName?: string; avatarUrl?: string; id?: string }
+): ResolvedAuthorInfo => {
+  const userName = profile?.userName || fallback?.userName || 'developer';
+  const displayName = profile?.fullName || profile?.userName || fallback?.displayName || 'Thành viên DevRadar';
+  const role = Array.isArray(profile?.roles) && profile.roles.length > 0 ? profile.roles[0] : 'Member';
+  const rawAvatar = profile?.avatarUrl || fallback?.avatarUrl;
+  const seed = userName !== 'developer' ? userName : (displayName || fallback?.id || 'user');
+  return {
+    displayName,
+    userName,
+    avatarUrl: getSafeAvatarUrl(rawAvatar, seed, role),
+  };
+};
