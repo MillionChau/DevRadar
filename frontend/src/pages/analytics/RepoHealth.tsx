@@ -73,10 +73,7 @@ export const RepoHealth: React.FC = () => {
   const [tablePageSize, setTablePageSize] = useState(10);
   const [tableTotalCount, setTableTotalCount] = useState(0);
   const [tableTotalPages, setTableTotalPages] = useState(1);
-  const [availableLanguages, setAvailableLanguages] = useState<string[]>([
-    'Python', 'TypeScript', 'JavaScript', 'Go', 'Rust', 'C++', 'Java', 'C#',
-    'PHP', 'Swift', 'Kotlin', 'Shell', 'Ruby', 'HTML', 'Dart', 'Markdown'
-  ]);
+  const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
 
   // Filters state
   const [searchFilter, setSearchFilter] = useState('');
