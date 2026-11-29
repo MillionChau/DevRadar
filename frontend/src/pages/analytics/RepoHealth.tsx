@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Card from '../../components/common/Card';
 import Button from '../../components/common/Button';
@@ -30,6 +30,7 @@ const POPULAR_REPOS = [
 export const RepoHealth: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialRepo = searchParams.get('repo') || 'freeCodeCamp/freeCodeCamp';
+  const detailRef = useRef<HTMLDivElement>(null);
 
   const [repoQuery, setRepoQuery] = useState(initialRepo);
   const [repoData, setRepoData] = useState<RepoHealthType | null>(null);
@@ -235,6 +236,7 @@ export const RepoHealth: React.FC = () => {
   const handleSelectRepo = (selectedName: string) => {
     setRepoQuery(selectedName);
     setSearchParams({ repo: selectedName });
+    detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     fetchRepo(selectedName);
   };
 
@@ -608,7 +610,8 @@ export const RepoHealth: React.FC = () => {
       )}
 
       {/* Main Content Area: Loading Skeleton or Empty or Full Data */}
-      {isLoading && !repoData ? (
+      <div ref={detailRef} className="scroll-mt-20 flex flex-col gap-6">
+      {isLoading ? (
         <div className="flex flex-col gap-6 animate-pulse">
           {/* Top Banner Skeleton */}
           <div className="p-6 rounded-card bg-surface-card border border-surface-border flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -971,6 +974,7 @@ export const RepoHealth: React.FC = () => {
           </Card>
         </>
       )}
+      </div>
     </div>
   );
 };
