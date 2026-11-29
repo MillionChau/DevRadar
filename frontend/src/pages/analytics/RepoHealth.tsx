@@ -489,9 +489,17 @@ export const RepoHealth: React.FC = () => {
                             <AppIcon name="Github" size={18} className="text-text-muted shrink-0" />
                             <div className="min-w-0 max-w-xs md:max-w-md">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-semibold text-text-main text-xs truncate">
-                                  {repo.full_name}
-                                </span>
+                                <a
+                                  href={`https://github.com/${repo.full_name}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="font-mono font-semibold text-text-main hover:text-brand-primary hover:underline text-xs truncate inline-flex items-center gap-1"
+                                  title="Mở kho mã nguồn gốc trên GitHub"
+                                >
+                                  <span>{repo.full_name}</span>
+                                  <AppIcon name="externalLink" size={11} className="shrink-0 opacity-70" />
+                                </a>
                                 {isCurrent && (
                                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-primary text-white shrink-0">
                                     Đang xem
@@ -654,9 +662,16 @@ export const RepoHealth: React.FC = () => {
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-bold text-text-main font-mono">
-                    {repoDetails?.full_name || repoData.repo}
-                  </h2>
+                  <a
+                    href={`https://github.com/${repoDetails?.full_name || repoData.repo}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-base font-bold text-text-main hover:text-brand-primary hover:underline font-mono inline-flex items-center gap-1.5"
+                    title="Mở kho mã nguồn gốc trên GitHub"
+                  >
+                    <span>{repoDetails?.full_name || repoData.repo}</span>
+                    <AppIcon name="externalLink" size={14} className="opacity-75" />
+                  </a>
                   {repoDetails?.primary_language && (
                     <Badge variant="reputation" size="sm">
                       {repoDetails.primary_language}

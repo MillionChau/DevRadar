@@ -83,3 +83,9 @@ TONG_QUAN_CONG_NGHE_VA_THUAT_TOAN.md
 scripts/*.sql
 scripts/*.py
 scripts/seed/
+
+# Deploy production: giữ tài liệu triển khai, bỏ qua secrets/credentials
+!deploy/**/*.md
+.env.production
+deploy/cloudflared/*.json
+deploy/cloudflared/config.yml

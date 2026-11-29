@@ -7,8 +7,11 @@ import { Modal } from '../../components/common/Modal';
 import { AppIcon } from '../../components/common/Icon';
 import { Pagination } from '../../components/common/Pagination';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import { UserRole } from '../../types';
 import { getSafeAvatarUrl } from '../../utils/avatarHelper';
+import { getRoleLabel, resolveUserRole } from '../../utils/roleHelper';
 
 interface ManagedUser {
   id: string;
@@ -18,6 +21,7 @@ interface ManagedUser {
   avatarUrl: string;
   reputationPoints: number;
   role: UserRole;
+  primaryProvider?: number;
   isBanned: boolean;
   joinedDate: string;
 }
@@ -27,7 +31,10 @@ import { recordActivity } from '../../utils/activityLogger';
 
 export const AdminUsers: React.FC = () => {
   const { confirm } = useConfirm();
+  const { showToast } = useToast();
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [availableRoles, setAvailableRoles] = useState<string[]>(['Member', 'GithubDeveloper', 'Moderator', 'Admin', 'Guest']);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | UserRole>('All');
@@ -37,6 +44,17 @@ export const AdminUsers: React.FC = () => {
   const [pageSize, setPageSize] = useState(20);
 
   React.useEffect(() => {
+    adminApi
+      .getRoles()
+      .then((rolesData: any) => {
+        if (Array.isArray(rolesData) && rolesData.length > 0) {
+          setAvailableRoles(rolesData.map((r: any) => r.name).filter(Boolean));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  React.useEffect(() => {
     setIsLoading(true);
     adminApi
       .getUsers(1, 1000, searchQuery)
@@ -44,7 +62,7 @@ export const AdminUsers: React.FC = () => {
         const raw = Array.isArray(data) ? data : data?.items || data?.data || [];
         if (Array.isArray(raw)) {
           const live: ManagedUser[] = raw.map((u: any) => {
-            const role = (Array.isArray(u.roles) && u.roles.length > 0 ? u.roles[0] : (u.role || 'Member')) as UserRole;
+            const role = resolveUserRole(u.roles || u.role);
             const uname = u.userName || 'user';
             const dname = u.fullName || u.displayName || uname;
             return {
@@ -55,6 +73,7 @@ export const AdminUsers: React.FC = () => {
               avatarUrl: getSafeAvatarUrl(u.avatarUrl, uname || dname, role),
               reputationPoints: u.reputationPoints ?? 1200,
               role,
+              primaryProvider: u.primaryProvider,
               isBanned: u.status === 2, // 2 = Locked/Banned
               joinedDate: u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : 'Mới tham gia',
             };
@@ -150,22 +169,31 @@ export const AdminUsers: React.FC = () => {
     }
   };
 
-  const handleRoleChange = (userId: string, newRole: UserRole) => {
+  const handleRoleChange = async (userId: string, newRole: UserRole) => {
     const targetUser = users.find(u => u.id === userId);
-    setUsers(prev =>
-      prev.map(u => (u.id === userId ? { ...u, role: newRole } : u))
-    );
-    recordActivity({
-      action: 'USER_ROLE_CHANGE',
-      action_label: `Thay đổi quyền người dùng @${targetUser?.userName || userId} sang ${newRole}`,
-      category: 'SECURITY',
-      target_type: 'USER',
-      target_name: `@${targetUser?.userName || userId}`,
-      target_id: userId,
-      status: 'SUCCESS',
-      details: { previous_role: targetUser?.role, new_role: newRole }
-    });
-    setIsEditModalOpen(false);
+    try {
+      const res = await adminApi.updateUserRole(userId, newRole);
+      const updatedDto = res?.data?.data || res?.data || res;
+      const resolvedRole = resolveUserRole(updatedDto?.roles || newRole, newRole);
+      setUsers(prev =>
+        prev.map(u => (u.id === userId ? { ...u, role: resolvedRole } : u))
+      );
+      showToast('success', `Đã cập nhật quyền @${targetUser?.userName || userId} thành ${getRoleLabel(resolvedRole)}.`);
+      recordActivity({
+        action: 'USER_ROLE_CHANGE',
+        action_label: `Thay đổi quyền người dùng @${targetUser?.userName || userId} sang ${resolvedRole}`,
+        category: 'SECURITY',
+        target_type: 'USER',
+        target_name: `@${targetUser?.userName || userId}`,
+        target_id: userId,
+        status: 'SUCCESS',
+        details: { previous_role: targetUser?.role, new_role: resolvedRole }
+      });
+      setIsEditModalOpen(false);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Không thể cập nhật vai trò người dùng.';
+      showToast('error', msg);
+    }
   };
 
   return (
@@ -205,11 +233,12 @@ export const AdminUsers: React.FC = () => {
             onChange={e => setRoleFilter(e.target.value as any)}
             className="w-full bg-surface-elevated border border-surface-border rounded-lg px-3 py-2 text-sm text-text-main focus:outline-none focus:border-brand-primary"
           >
-            <option value="All">All Roles</option>
+            <option value="All">All Roles (5 Nhóm)</option>
+            <option value="Guest">Guest</option>
             <option value="Member">Member</option>
+            <option value="GithubDeveloper">GithubDeveloper</option>
             <option value="Moderator">Moderator</option>
             <option value="Admin">Admin</option>
-            <option value="Guest">Guest</option>
           </select>
         </div>
       </div>
@@ -285,36 +314,42 @@ export const AdminUsers: React.FC = () => {
                   )}
                 </td>
                 <td className="py-3 px-4 text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon="Shield"
-                      onClick={() => {
-                        setSelectedUser(u);
-                        setIsEditModalOpen(true);
-                      }}
-                      title="Change Role"
-                    >
-                      Role
-                    </Button>
-                    <Button
-                      variant={u.isBanned ? 'outline' : 'danger'}
-                      size="sm"
-                      icon={u.isBanned ? 'Unlock' : 'Ban'}
-                      onClick={() => handleToggleBan(u)}
-                    >
-                      {u.isBanned ? 'Unban' : 'Ban'}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon="Trash2"
-                      className="text-status-danger hover:bg-status-danger/10"
-                      onClick={() => handleDeleteUser(u.id)}
-                      title="Delete User"
-                    />
-                  </div>
+                  {u.id === currentUser?.id ? (
+                    <span className="text-[11px] text-text-subtle italic">
+                      Tài khoản hiện tại (Sửa ở Trang cá nhân)
+                    </span>
+                  ) : (
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon="Shield"
+                        onClick={() => {
+                          setSelectedUser(u);
+                          setIsEditModalOpen(true);
+                        }}
+                        title="Change Role"
+                      >
+                        Role
+                      </Button>
+                      <Button
+                        variant={u.isBanned ? 'outline' : 'danger'}
+                        size="sm"
+                        icon={u.isBanned ? 'Unlock' : 'Ban'}
+                        onClick={() => handleToggleBan(u)}
+                      >
+                        {u.isBanned ? 'Unban' : 'Ban'}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon="Trash2"
+                        className="text-status-danger hover:bg-status-danger/10"
+                        onClick={() => handleDeleteUser(u.id)}
+                        title="Delete User"
+                      />
+                    </div>
+                  )}
                 </td>
               </tr>
             )))}
@@ -353,25 +388,39 @@ export const AdminUsers: React.FC = () => {
               Select the new security and moderation privilege tier for {selectedUser.displayName}.
             </p>
             <div className="grid grid-cols-1 gap-2">
-              {(['Member', 'Moderator', 'Admin', 'Guest'] as UserRole[]).map(r => (
-                <button
-                  key={r}
-                  onClick={() => handleRoleChange(selectedUser.id, r)}
-                  className={`flex items-center justify-between p-3 rounded-lg border text-left transition-all ${
-                    selectedUser.role === r
-                      ? 'bg-brand-primary/15 border-brand-primary text-brand-primary font-semibold'
-                      : 'bg-surface-elevated border-surface-border text-text-main hover:border-brand-primary/40'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <RoleBadge role={r} />
-                    <span className="text-sm capitalize">{r} Privileges</span>
-                  </div>
-                  {selectedUser.role === r && (
-                    <AppIcon name="Check" size={16} className="text-brand-primary" />
-                  )}
-                </button>
-              ))}
+              {availableRoles.map(r => {
+                const isGuest = r === 'Guest';
+                const isGithubLocked = r === 'GithubDeveloper' && selectedUser.primaryProvider !== 2;
+                const isDisabled = isGuest || isGithubLocked;
+                const hint = isGuest
+                  ? 'Chỉ dành cho khách vãng lai chưa đăng nhập'
+                  : isGithubLocked
+                  ? 'Yêu cầu đăng nhập qua GitHub'
+                  : getRoleLabel(r);
+
+                return (
+                  <button
+                    key={r}
+                    disabled={isDisabled}
+                    onClick={() => handleRoleChange(selectedUser.id, r as UserRole)}
+                    className={`flex items-center justify-between p-3 rounded-lg border text-left transition-all ${
+                      isDisabled
+                        ? 'opacity-50 cursor-not-allowed bg-surface-elevated/40 border-surface-border text-text-muted'
+                        : selectedUser.role === r
+                        ? 'bg-brand-primary/15 border-brand-primary text-brand-primary font-semibold'
+                        : 'bg-surface-elevated border-surface-border text-text-main hover:border-brand-primary/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <RoleBadge role={r} />
+                      <span className="text-sm">{hint}</span>
+                    </div>
+                    {selectedUser.role === r && (
+                      <AppIcon name="Check" size={16} className="text-brand-primary" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </Modal>

@@ -83,6 +83,10 @@ export const RoleBadge: React.FC<{ role: string }> = ({ role }) => {
         return 'danger';
       case 'moderator':
         return 'warning';
+      case 'githubdeveloper':
+        return 'success';
+      case 'guest':
+        return 'tech';
       default:
         return 'role';
     }

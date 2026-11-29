@@ -54,17 +54,32 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
-// ===== CORS cho frontend dev =====
+// ===== CORS (origin cấu hình động qua biến môi trường) =====
+// Đọc danh sách origin từ cấu hình: Cors__AllowedOrigins="https://a.com,https://b.com"
+// (hoặc dạng mảng Cors__AllowedOrigins__0, __1...). Mặc định giữ origin dev cũ.
+var corsRaw = builder.Configuration["Cors:AllowedOrigins"];
+var corsOrigins = !string.IsNullOrWhiteSpace(corsRaw)
+    ? corsRaw.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    : builder.Configuration.GetSection("Cors:AllowedOrigins").GetChildren()
+        .Select(c => c.Value?.Trim())
+        .Where(v => !string.IsNullOrEmpty(v))
+        .Select(v => v!)
+        .ToArray();
+if (corsOrigins.Length == 0)
+{
+    corsOrigins = new[] { "http://localhost:3000", "http://localhost:5173" };
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy => policy
-        .WithOrigins("http://localhost:3000", "http://localhost:5173")
+        .WithOrigins(corsOrigins)
         .AllowAnyHeader()
         .AllowAnyMethod()
         .AllowCredentials());
 
     options.AddDefaultPolicy(policy => policy
-        .WithOrigins("http://localhost:3000", "http://localhost:5173")
+        .WithOrigins(corsOrigins)
         .AllowAnyHeader()
         .AllowAnyMethod()
         .AllowCredentials());
@@ -94,6 +109,7 @@ app.MapGet("/health", () => Results.Ok(new
     service = "DevRadar API Gateway",
     timestamp = DateTime.UtcNow
 }));
+app.MapGet("/healthz", () => Results.Ok(new { status = "Healthy", service = "GatewayService", timestamp = DateTime.UtcNow }));
 
 // ===== Swagger UI tổng hợp tài liệu 5 service =====
 // Mỗi mục trỏ tới swagger.json / openapi.json của service lấy NGAY QUA route YARP

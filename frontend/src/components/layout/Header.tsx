@@ -10,9 +10,10 @@ import { useTheme } from '../../context/ThemeContext';
 import { UserRole, NotificationItem } from '../../types';
 import { notificationApi } from '../../api';
 import { getSafeAvatarUrl } from '../../utils/avatarHelper';
+import { getRoleLabel } from '../../utils/roleHelper';
 
 export const Header: React.FC = () => {
-  const { user, role, logout } = useAuth();
+  const { user, role, hasPermission, hasModuleAccess, hasAnyAdminAccess, logout } = useAuth();
   const { theme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
@@ -124,11 +125,11 @@ export const Header: React.FC = () => {
   };
 
   const navLinks = [
-    { label: 'Bảng tin', path: '/' },
-    { label: 'TechZone', path: '/techzones' },
-    { label: 'Dashboard', path: '/dashboard' },
-    { label: 'Xếp hạng', path: '/leaderboard' },
-  ];
+    { label: 'Bảng tin', path: '/', perm: 'SOCIAL_NEWSFEED.VIEW' },
+    { label: 'TechZone', path: '/techzones', perm: 'SOCIAL_NEWSFEED.VIEW' },
+    { label: 'Dashboard', path: '/dashboard', perm: 'SOCIAL_ANALYTICS.VIEW' },
+    { label: 'Xếp hạng', path: '/leaderboard', perm: 'SOCIAL_NEWSFEED.VIEW' },
+  ].filter((l) => hasPermission(l.perm));
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,6 +154,9 @@ export const Header: React.FC = () => {
           )}
           {role === 'Moderator' && (
             <Badge variant="role" size="sm" className="bg-status-warning text-black">MOD</Badge>
+          )}
+          {role === 'GithubDeveloper' && (
+            <Badge variant="tech" size="sm">GITHUB DEV</Badge>
           )}
         </Link>
 
@@ -205,18 +209,21 @@ export const Header: React.FC = () => {
         {role !== 'Guest' && user ? (
           <>
             {/* Create Post Button (SCR-08) */}
-            <Link to="/editor/new">
-              <Button
-                variant="primary"
-                size="sm"
-                icon="plus"
-                tooltip="Soạn và xuất bản bài viết công nghệ mới"
-              >
-                Viết bài
-              </Button>
-            </Link>
+            {hasPermission('SOCIAL_POSTS.CREATE') && (
+              <Link to="/editor/new">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon="plus"
+                  tooltip="Soạn và xuất bản bài viết công nghệ mới"
+                >
+                  Viết bài
+                </Button>
+              </Link>
+            )}
 
             {/* Notifications Bell Dropdown (Giống Facebook) */}
+            {hasPermission('SOCIAL_PROFILE.NOTIFICATIONS') && (
             <div className="relative" ref={notificationMenuRef}>
               <Tooltip
                 content={unreadCount > 0 ? `${unreadCount} thông báo chưa đọc` : 'Thông báo'}
@@ -350,6 +357,7 @@ export const Header: React.FC = () => {
                 </div>
               )}
             </div>
+            )}
 
             {/* Avatar & Profile Dropdown */}
             <div className="relative pl-2 border-l border-surface-border" ref={userMenuRef}>
@@ -373,10 +381,12 @@ export const Header: React.FC = () => {
                         ? 'text-brand-secondary'
                         : role === 'Moderator'
                         ? 'text-status-warning'
+                        : role === 'GithubDeveloper'
+                        ? 'text-status-success'
                         : 'text-text-muted'
                     }`}
                   >
-                    {role === 'Admin' ? 'Quản trị viên' : role === 'Moderator' ? 'Điều phối viên' : 'Thành viên'}
+                    {getRoleLabel(role)}
                   </span>
                 </div>
                 <AppIcon name="chevronDown" size={12} className="text-text-muted" />
@@ -390,37 +400,41 @@ export const Header: React.FC = () => {
                     <div className="mt-1.5">
                       <Badge variant={role === 'Admin' ? 'role' : 'reputation'} size="sm" className="inline-flex items-center gap-1">
                         <AppIcon name={role === 'Admin' ? 'shield' : role === 'Moderator' ? 'award' : 'user'} size={11} />
-                        <span>{role === 'Admin' ? 'Quản trị viên' : role === 'Moderator' ? 'Điều phối viên' : 'Thành viên'}</span>
+                        <span>{getRoleLabel(role)}</span>
                       </Badge>
                     </div>
                   </div>
 
-                  <Link
-                    to="/profile/me"
-                    onClick={() => setShowUserMenu(false)}
-                    className="flex items-center gap-2 px-3 py-2 text-xs text-text-muted hover:text-text-main hover:bg-surface-elevated rounded-btn transition-colors"
-                  >
-                    <AppIcon name="user" size={14} />
-                    <span>Hồ sơ cá nhân</span>
-                  </Link>
-
-                  <Link
-                    to="/bookmarks"
-                    onClick={() => setShowUserMenu(false)}
-                    className="flex items-center gap-2 px-3 py-2 text-xs text-text-muted hover:text-text-main hover:bg-surface-elevated rounded-btn transition-colors"
-                  >
-                    <AppIcon name="bookmark" size={14} />
-                    <span>Bài viết đã lưu</span>
-                  </Link>
-
-                  {role === 'Admin' && (
+                  {hasModuleAccess('SOCIAL_PROFILE') && (
                     <Link
-                      to="/admin/users"
+                      to="/profile/me"
+                      onClick={() => setShowUserMenu(false)}
+                      className="flex items-center gap-2 px-3 py-2 text-xs text-text-muted hover:text-text-main hover:bg-surface-elevated rounded-btn transition-colors"
+                    >
+                      <AppIcon name="user" size={14} />
+                      <span>Hồ sơ cá nhân</span>
+                    </Link>
+                  )}
+
+                  {hasPermission('SOCIAL_INTERACTION.BOOKMARK') && (
+                    <Link
+                      to="/bookmarks"
+                      onClick={() => setShowUserMenu(false)}
+                      className="flex items-center gap-2 px-3 py-2 text-xs text-text-muted hover:text-text-main hover:bg-surface-elevated rounded-btn transition-colors"
+                    >
+                      <AppIcon name="bookmark" size={14} />
+                      <span>Bài viết đã lưu</span>
+                    </Link>
+                  )}
+
+                  {hasAnyAdminAccess && (
+                    <Link
+                      to="/admin"
                       onClick={() => setShowUserMenu(false)}
                       className="flex items-center gap-2 px-3 py-2 text-xs text-brand-secondary font-semibold hover:bg-surface-elevated rounded-btn transition-colors"
                     >
                       <AppIcon name="shield" size={14} />
-                      <span>Trang Quản trị Admin</span>
+                      <span>{role === 'Admin' ? 'Trang Quản trị Admin' : 'Bảng điều khiển Quản trị'}</span>
                     </Link>
                   )}
 

@@ -17,7 +17,7 @@ import { getSafeAvatarUrl } from '../../utils/avatarHelper';
 export const PostDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, hasPermission } = useAuth();
   const { success, warning, error, info } = useToast();
   const [post, setPost] = useState<Post | null>(null);
   const [isLoadingPost, setIsLoadingPost] = useState<boolean>(true);
@@ -577,35 +577,41 @@ export const PostDetail: React.FC = () => {
           {/* Social Interactions Bar */}
           <div className="flex items-center justify-between pt-4 border-t border-surface-border text-xs">
             <div className="flex items-center gap-4">
-              <Button
-                variant={liked ? 'primary' : 'outline'}
-                size="sm"
-                icon="heart"
-                onClick={handleToggleLikePost}
-                tooltip={liked ? "Bỏ thích bài viết" : "Thích bài viết này"}
-              >
-                {liked ? `${likeCount} Đã thích` : `${likeCount} Thích`}
-              </Button>
+              {hasPermission('SOCIAL_INTERACTION.LIKE') && (
+                <Button
+                  variant={liked ? 'primary' : 'outline'}
+                  size="sm"
+                  icon="heart"
+                  onClick={handleToggleLikePost}
+                  tooltip={liked ? "Bỏ thích bài viết" : "Thích bài viết này"}
+                >
+                  {liked ? `${likeCount} Đã thích` : `${likeCount} Thích`}
+                </Button>
+              )}
 
-              <Button
-                variant={bookmarked ? 'secondary' : 'outline'}
-                size="sm"
-                icon={bookmarked ? 'bookmarkCheck' : 'bookmark'}
-                onClick={handleToggleBookmarkPost}
-                tooltip={bookmarked ? "Bỏ lưu bài viết" : "Lưu vào danh sách bài viết yêu thích"}
-              >
-                {bookmarked ? `${bookmarkCount} Đã lưu` : `${bookmarkCount} Lưu bài`}
-              </Button>
+              {hasPermission('SOCIAL_INTERACTION.BOOKMARK') && (
+                <Button
+                  variant={bookmarked ? 'secondary' : 'outline'}
+                  size="sm"
+                  icon={bookmarked ? 'bookmarkCheck' : 'bookmark'}
+                  onClick={handleToggleBookmarkPost}
+                  tooltip={bookmarked ? "Bỏ lưu bài viết" : "Lưu vào danh sách bài viết yêu thích"}
+                >
+                  {bookmarked ? `${bookmarkCount} Đã lưu` : `${bookmarkCount} Lưu bài`}
+                </Button>
+              )}
 
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="share"
-                onClick={handleShare}
-                tooltip="Sao chép liên kết chia sẻ bài viết"
-              >
-                Chia sẻ
-              </Button>
+              {hasPermission('SOCIAL_NEWSFEED.SHARE') && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="share"
+                  onClick={handleShare}
+                  tooltip="Sao chép liên kết chia sẻ bài viết"
+                >
+                  Chia sẻ
+                </Button>
+              )}
             </div>
 
             <span className="text-text-subtle flex items-center gap-1.5">
@@ -628,6 +634,7 @@ export const PostDetail: React.FC = () => {
             </h3>
 
             {/* Comment Form */}
+            {hasPermission('SOCIAL_INTERACTION.COMMENT') ? (
             <form onSubmit={handleSendComment} className="flex flex-col gap-3">
               <Textarea
                 placeholder="Viết bình luận mang tính xây dựng kỹ thuật..."
@@ -648,6 +655,11 @@ export const PostDetail: React.FC = () => {
                 </Button>
               </div>
             </form>
+            ) : (
+              <div className="p-3 rounded-lg bg-surface-elevated border border-surface-border text-xs text-text-muted">
+                Tài khoản của bạn hiện chưa được cấp quyền bình luận (`SOCIAL_INTERACTION.COMMENT`).
+              </div>
+            )}
 
             {/* Nested Comments List */}
             {isLoadingComments ? (
