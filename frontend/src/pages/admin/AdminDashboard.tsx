@@ -224,7 +224,7 @@ export const AdminDashboard: React.FC = () => {
               Phân bổ người dùng theo 5 nhóm RBAC
             </h2>
             <Link to="/admin/roles" className="text-xs text-brand-secondary hover:underline">
-              Quản lý nhóm ->
+              Quản lý nhóm &rarr;
             </Link>
           </div>
           <div className="space-y-3">
@@ -261,7 +261,7 @@ export const AdminDashboard: React.FC = () => {
               Nhật ký hoạt động gần đây
             </h2>
             <Link to="/admin/activity-logs" className="text-xs text-brand-secondary hover:underline">
-              Xem tất cả ->
+              Xem tất cả &rarr;
             </Link>
           </div>
           <div className="divide-y divide-surface-border/60">

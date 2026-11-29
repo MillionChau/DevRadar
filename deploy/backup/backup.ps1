@@ -43,6 +43,7 @@ $Retention    = [int](Get-Cfg "BACKUP_RETENTION_DAYS" "14")
 $PgUser       = Get-Cfg "POSTGRES_USER" "postgres"
 $MinioUser    = Get-Cfg "MINIO_ROOT_USER" "minioadmin"
 $MinioPass    = Get-Cfg "MINIO_ROOT_PASSWORD"
+$DiscordUrl   = Get-Cfg "DISCORD_WEBHOOK_URL"
 $TgToken      = Get-Cfg "TELEGRAM_BOT_TOKEN"
 $TgChat       = Get-Cfg "TELEGRAM_CHAT_ID"
 $Network      = "devradar_default"
@@ -55,11 +56,18 @@ $LogFile = Join-Path $Target "backup.log"
 
 function Log([string]$msg) { $l = "[{0}] {1}" -f (Get-Date -Format "HH:mm:ss"), $msg; Write-Host $l; Add-Content -Path $LogFile -Value $l }
 function Notify([string]$text) {
-    if (-not $TgToken -or -not $TgChat) { return }
-    try {
-        Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$TgToken/sendMessage" `
-            -Body @{ chat_id = $TgChat; text = $text } | Out-Null
-    } catch { Log "Không gửi được Telegram: $($_.Exception.Message)" }
+    if ($DiscordUrl) {
+        try {
+            $payload = [Text.Encoding]::UTF8.GetBytes((@{ content = $text } | ConvertTo-Json))
+            Invoke-RestMethod -Method Post -Uri $DiscordUrl -ContentType "application/json; charset=utf-8" -Body $payload | Out-Null
+        } catch { Log "Không gửi được Discord: $($_.Exception.Message)" }
+    }
+    if ($TgToken -and $TgChat) {
+        try {
+            Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$TgToken/sendMessage" `
+                -Body @{ chat_id = $TgChat; text = $text } | Out-Null
+        } catch { Log "Không gửi được Telegram: $($_.Exception.Message)" }
+    }
 }
 
 $databases = @(

@@ -13,17 +13,21 @@ builder.Configuration.AddEnvironmentVariables();
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 
-// ===== Rate Limiting (300 req/phút mỗi user hoặc IP) =====
+// ===== Rate Limiting (300 req/phút mỗi IP thực) =====
+static string ResolveClientIpKey(HttpContext context)
+{
+    var forwardedFor = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+    var clientIp = !string.IsNullOrWhiteSpace(forwardedFor)
+        ? forwardedFor.Split(',')[0].Trim()
+        : context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    return $"ip:{clientIp}";
+}
+
 builder.Services.AddRateLimiter(options =>
 {
-    // Phân vùng theo Bearer token (định danh phiên), fallback về IP cho guest.
-    // Gateway đứng sau proxy nên IP không tin cậy - token là khóa ổn định nhất.
     options.AddPolicy("global-rate-limit", context =>
     {
-        var authHeader = context.Request.Headers.Authorization.ToString();
-        var key = string.IsNullOrEmpty(authHeader)
-            ? $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}"
-            : $"token:{authHeader}";
+        var key = ResolveClientIpKey(context);
 
         return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
@@ -34,13 +38,10 @@ builder.Services.AddRateLimiter(options =>
         });
     });
 
-    // Crawler: job kéo dữ liệu nặng - giới hạn nhẹ hơn cho client ngoài
+    // Crawler: job kéo dữ liệu nặng - giới hạn chặt hơn
     options.AddPolicy("crawler-rate-limit", context =>
     {
-        var authHeader = context.Request.Headers.Authorization.ToString();
-        var key = string.IsNullOrEmpty(authHeader)
-            ? $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}"
-            : $"token:{authHeader}";
+        var key = ResolveClientIpKey(context);
 
         return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
@@ -114,39 +115,42 @@ app.MapGet("/healthz", () => Results.Ok(new { status = "Healthy", service = "Gat
 // ===== Swagger UI tổng hợp tài liệu 5 service =====
 // Mỗi mục trỏ tới swagger.json / openapi.json của service lấy NGAY QUA route YARP
 // (gateway không tự sinh tài liệu - nó chỉ gộp và hiển thị).
-app.UseSwaggerUI(options =>
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
-    options.RoutePrefix = "swagger";
-    options.DocumentTitle = "DevRadar API Gateway";
-    options.ConfigObject.Urls = new[]
+    app.UseSwaggerUI(options =>
     {
-        new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
+        options.RoutePrefix = "swagger";
+        options.DocumentTitle = "DevRadar API Gateway";
+        options.ConfigObject.Urls = new[]
         {
-            Name = "Identity - người dùng, xác thực, phân quyền",
-            Url = "/identity/swagger/v1/swagger.json"
-        },
-        new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
-        {
-            Name = "Community - bài viết, bình luận, báo cáo",
-            Url = "/community/swagger/v1/swagger.json"
-        },
-        new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
-        {
-            Name = "Notification - thông báo realtime",
-            Url = "/notification/swagger/v1/swagger.json"
-        },
-        new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
-        {
-            Name = "Crawler - thu thập dữ liệu GitHub",
-            Url = "/crawler/openapi.json"
-        },
-        new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
-        {
-            Name = "Quality - kiểm duyệt nội dung AI",
-            Url = "/quality/openapi.json"
-        }
-    };
-});
+            new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
+            {
+                Name = "Identity - người dùng, xác thực, phân quyền",
+                Url = "/identity/swagger/v1/swagger.json"
+            },
+            new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
+            {
+                Name = "Community - bài viết, bình luận, báo cáo",
+                Url = "/community/swagger/v1/swagger.json"
+            },
+            new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
+            {
+                Name = "Notification - thông báo realtime",
+                Url = "/notification/swagger/v1/swagger.json"
+            },
+            new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
+            {
+                Name = "Crawler - thu thập dữ liệu GitHub",
+                Url = "/crawler/openapi.json"
+            },
+            new Swashbuckle.AspNetCore.SwaggerUI.UrlDescriptor
+            {
+                Name = "Quality - kiểm duyệt nội dung AI",
+                Url = "/quality/openapi.json"
+            }
+        };
+    });
+}
 
 app.MapControllers();
 
