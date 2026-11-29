@@ -91,7 +91,7 @@ export const AdminPosts: React.FC = () => {
                 username: p.authorUserName || 'dev',
                 fullName: p.authorName || 'Dev Member',
                 avatarUrl: getSafeAvatarUrl(p.authorAvatar || p.authorAvatarUrl, p.authorUserName || p.authorName),
-                reputationScore: 1200,
+                reputationScore: p.authorReputationPoints ?? 0,
                 role: 'Member',
               },
               techZone: { id: p.techZoneId || 'tz-1', name: p.techZoneName || '.NET Core & C#', slug: 'general', color: '#3178C6' },

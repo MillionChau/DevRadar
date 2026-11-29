@@ -155,7 +155,7 @@ export const communityApi = {
         displayName: item.authorName || 'DevRadar Member',
         userName: item.authorUserName || 'developer',
         avatarUrl: getSafeAvatarUrl(item.authorAvatar, item.authorUserName || item.authorName, 'Member'),
-        reputationPoints: 1200,
+        reputationPoints: item.authorReputationPoints ?? 0,
       },
       tags: typeof item.tags === 'string' ? item.tags.split(',').map((t: string) => t.trim()) : item.tags || [],
       likeCount: item.likesCount ?? 0,

@@ -71,7 +71,7 @@ export const authApi = {
       bio: d.bio || 'Thành viên DevRadar Community',
       role: userRole,
       permissions: Array.isArray(d.permissions) ? d.permissions : [],
-      reputationPoints: d.reputationPoints ?? 1200,
+      reputationPoints: d.reputationPoints ?? 0,
       createdAt: d.createdAt || new Date().toISOString(),
     };
   },
