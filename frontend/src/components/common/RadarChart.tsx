@@ -29,7 +29,7 @@ export const RadarChart: React.FC<RadarChartProps> = ({
   const radius = size * 0.38;
 
   const defaultAxes: RadarAxis[] = [
-    { key: 'codeQuality' as const, label: 'Code Quality' },
+    { key: 'codeQuality' as const, label: 'Maintenance' },
     { key: 'activityFrequency' as const, label: 'Activity' },
     { key: 'communityContribution' as const, label: 'Community' },
     { key: 'projectReputation' as const, label: 'Reputation' },
