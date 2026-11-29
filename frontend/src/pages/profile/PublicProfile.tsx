@@ -213,7 +213,7 @@ export const PublicProfile: React.FC = () => {
                   <Badge key={r} variant="role" size="sm" className="font-semibold">{r}</Badge>
                 ))}
               </div>
-              <span className="text-xs text-text-subtle font-mono">@{profile.userName} • DevRadar Member</span>
+              <span className="text-xs text-text-subtle font-mono">@{profile.userName} - DevRadar Member</span>
               <p className="text-xs sm:text-sm text-text-muted mt-0.5 max-w-xl leading-relaxed">
                 {profile.bio || 'Thành viên cộng đồng lập trình viên DevRadar.'}
               </p>

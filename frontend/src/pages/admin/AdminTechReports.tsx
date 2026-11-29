@@ -576,7 +576,7 @@ export const AdminTechReports: React.FC = () => {
                   <AppIcon name="Eye" size={13} />
                   <span>{previewReport.views_count} lượt đọc</span>
                 </span>
-                <span>•</span>
+                <span>-</span>
                 <span className="inline-flex items-center gap-1">
                   <AppIcon name="Heart" size={13} className="text-status-danger" />
                   <span>{previewReport.likes_count} thích</span>
@@ -861,7 +861,7 @@ export const AdminTechReports: React.FC = () => {
                 >
                   {monitoredRepos.map((r, idx) => (
                     <option key={idx} value={r.full_name}>
-                      {r.full_name} ({r.stars?.toLocaleString()} stars — {r.primary_language} — Health: {r.health_score || 85}/100)
+                      {r.full_name} ({r.stars?.toLocaleString()} stars - {r.primary_language} - Health: {r.health_score || 85}/100)
                     </option>
                   ))}
                 </select>

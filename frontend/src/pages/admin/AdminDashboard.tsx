@@ -171,7 +171,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-text-main">{stats.totalUsers}</div>
           <div className="text-xs text-text-muted mt-1">
-            <span className="text-status-success font-medium">{stats.activeUsers} hoạt động</span> •{' '}
+            <span className="text-status-success font-medium">{stats.activeUsers} hoạt động</span> -{' '}
             <span className="text-status-danger font-medium">{stats.lockedUsers} bị khóa</span>
           </div>
         </Card>
@@ -183,7 +183,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-text-main">{stats.totalPosts}</div>
           <div className="text-xs text-text-muted mt-1">
-            {stats.publishedPosts} hiển thị • {stats.hiddenPosts} ẩn • {stats.totalTechZones} TechZones
+            {stats.publishedPosts} hiển thị - {stats.hiddenPosts} ẩn - {stats.totalTechZones} TechZones
           </div>
         </Card>
 
@@ -196,7 +196,7 @@ export const AdminDashboard: React.FC = () => {
             {stats.totalRepositories.toLocaleString()}
           </div>
           <div className="text-xs text-text-muted mt-1">
-            {stats.totalLanguages} ngôn ngữ • {stats.totalCrawlSessions} phiên cào
+            {stats.totalLanguages} ngôn ngữ - {stats.totalCrawlSessions} phiên cào
           </div>
         </Card>
 
@@ -209,7 +209,7 @@ export const AdminDashboard: React.FC = () => {
             {stats.rateLimitRemaining.toLocaleString()} / {stats.rateLimitTotal.toLocaleString()}
           </div>
           <div className="text-xs text-text-muted mt-1">
-            Logs: <span className="text-status-danger">{stats.systemLogCounts.error} err</span> •{' '}
+            Logs: <span className="text-status-danger">{stats.systemLogCounts.error} err</span> -{' '}
             <span className="text-status-warning">{stats.systemLogCounts.warning} warn</span>
           </div>
         </Card>
@@ -224,7 +224,7 @@ export const AdminDashboard: React.FC = () => {
               Phân bổ người dùng theo 5 nhóm RBAC
             </h2>
             <Link to="/admin/roles" className="text-xs text-brand-secondary hover:underline">
-              Quản lý nhóm →
+              Quản lý nhóm ->
             </Link>
           </div>
           <div className="space-y-3">
@@ -261,7 +261,7 @@ export const AdminDashboard: React.FC = () => {
               Nhật ký hoạt động gần đây
             </h2>
             <Link to="/admin/activity-logs" className="text-xs text-brand-secondary hover:underline">
-              Xem tất cả →
+              Xem tất cả ->
             </Link>
           </div>
           <div className="divide-y divide-surface-border/60">
@@ -273,7 +273,7 @@ export const AdminDashboard: React.FC = () => {
                   <div className="min-w-0">
                     <div className="font-medium text-text-main truncate">{act.action_label}</div>
                     <div className="text-text-subtle">
-                      @{act.username} • {act.timestamp ? new Date(act.timestamp).toLocaleString('vi-VN') : 'Vừa xong'}
+                      @{act.username} - {act.timestamp ? new Date(act.timestamp).toLocaleString('vi-VN') : 'Vừa xong'}
                     </div>
                   </div>
                   <RoleBadge role={act.role || 'Member'} />

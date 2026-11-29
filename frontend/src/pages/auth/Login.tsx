@@ -175,7 +175,7 @@ export const Login: React.FC = () => {
             icon="lock"
             iconRight={showPassword ? 'eyeOff' : 'eye'}
             onRightIconClick={() => setShowPassword(!showPassword)}
-            placeholder="••••••••"
+            placeholder="--------"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

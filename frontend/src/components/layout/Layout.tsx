@@ -20,7 +20,7 @@ export const Layout: React.FC = () => {
           <Outlet />
         </main>
         <footer className="py-4 text-center text-xs text-text-subtle border-t border-surface-border">
-          DevRadar © 2026 • Nền tảng cộng đồng lập trình viên tích hợp phân tích năng lực GitHub
+          DevRadar © 2026 - Nền tảng cộng đồng lập trình viên tích hợp phân tích năng lực GitHub
         </footer>
       </div>
     );

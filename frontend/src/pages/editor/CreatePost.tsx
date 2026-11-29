@@ -248,7 +248,7 @@ public void ConfigureServices(IServiceCollection services)
               <div className="flex flex-col h-full bg-surface-card">
                 <div className="px-4 py-2 bg-surface-elevated/30 border-b border-surface-border/60 flex items-center justify-between text-[11px] text-text-subtle font-mono">
                   <span>SOẠN THẢO MARKDOWN</span>
-                  <span>{content.length} ký tự • {content.split(/\s+/).filter(Boolean).length} từ</span>
+                  <span>{content.length} ký tự - {content.split(/\s+/).filter(Boolean).length} từ</span>
                 </div>
                 <textarea
                   ref={textareaRef}

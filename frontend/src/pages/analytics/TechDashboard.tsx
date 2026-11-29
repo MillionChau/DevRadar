@@ -726,7 +726,7 @@ export const TechDashboard: React.FC = () => {
                         value={lang.name}
                         disabled={selectedLangs.length >= MAX_SELECTION && !isSelected}
                       >
-                        {isSelected ? '[x] ' : ''}{lang.name} — {lang.category} ({lang.tag})
+                        {isSelected ? '[x] ' : ''}{lang.name} - {lang.category} ({lang.tag})
                       </option>
                     );
                   })}
@@ -740,7 +740,7 @@ export const TechDashboard: React.FC = () => {
                         value={fw.name}
                         disabled={selectedLangs.length >= MAX_SELECTION && !isSelected}
                       >
-                        {isSelected ? '[x] ' : ''}{fw.name} — {fw.category} ({fw.tag})
+                        {isSelected ? '[x] ' : ''}{fw.name} - {fw.category} ({fw.tag})
                       </option>
                     );
                   })}
@@ -935,7 +935,7 @@ export const TechDashboard: React.FC = () => {
                 Popularity Trend &amp; Health Score Over Time
               </h3>
               <span className="text-[11px] text-text-subtle">
-                Phân tích xu hướng phát triển chuỗi thời gian của {selectedLangs.length} Hệ sinh thái đã chọn ({timeRange === '30d' ? '30 ngày' : timeRange === '90d' ? '6 tháng' : '1 năm'}) • {isZoomed ? `Thu phóng dải điểm ${chartMinY} - ${chartMaxY}` : 'Thang đo 0 - 100'}
+                Phân tích xu hướng phát triển chuỗi thời gian của {selectedLangs.length} Hệ sinh thái đã chọn ({timeRange === '30d' ? '30 ngày' : timeRange === '90d' ? '6 tháng' : '1 năm'}) - {isZoomed ? `Thu phóng dải điểm ${chartMinY} - ${chartMaxY}` : 'Thang đo 0 - 100'}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1152,14 +1152,14 @@ export const TechDashboard: React.FC = () => {
             <div>
               <span className="text-[10px] text-text-subtle block">Hệ sinh thái hàng đầu</span>
               <span className="font-bold font-mono text-brand-secondary">
-                {trendChart?.stats?.top_ecosystem?.name || systemOverview?.top_languages?.[0]?.language || '—'} (
-                {trendChart?.stats?.top_ecosystem?.score !== undefined ? `${trendChart.stats.top_ecosystem.score}/100` : '—'})
+                {trendChart?.stats?.top_ecosystem?.name || systemOverview?.top_languages?.[0]?.language || '-'} (
+                {trendChart?.stats?.top_ecosystem?.score !== undefined ? `${trendChart.stats.top_ecosystem.score}/100` : '-'})
               </span>
             </div>
             <div>
               <span className="text-[10px] text-text-subtle block">Tăng trưởng cao nhất</span>
               <span className="font-bold font-mono text-status-success">
-                {trendChart?.stats?.fastest_growing?.name || '—'} {trendChart?.stats?.fastest_growing?.growth ? `(${trendChart.stats.fastest_growing.growth})` : ''}
+                {trendChart?.stats?.fastest_growing?.name || '-'} {trendChart?.stats?.fastest_growing?.growth ? `(${trendChart.stats.fastest_growing.growth})` : ''}
               </span>
             </div>
             <div>
@@ -1198,7 +1198,7 @@ export const TechDashboard: React.FC = () => {
                 {isLoadingTrend ? (
                   <span className="inline-block w-16 h-7 bg-surface-elevated animate-pulse rounded" />
                 ) : (
-                  trendChart?.stats?.avg_commit_frequency !== undefined ? trendChart.stats.avg_commit_frequency : '—'
+                  trendChart?.stats?.avg_commit_frequency !== undefined ? trendChart.stats.avg_commit_frequency : '-'
                 )}
               </div>
               <span className="text-[11px] text-brand-secondary mt-1 inline-flex items-center gap-1">
@@ -1212,7 +1212,7 @@ export const TechDashboard: React.FC = () => {
                 {isLoadingTrend ? (
                   <span className="inline-block w-16 h-7 bg-surface-elevated animate-pulse rounded" />
                 ) : (
-                  trendChart?.stats?.avg_health_score !== undefined ? trendChart.stats.avg_health_score : '—'
+                  trendChart?.stats?.avg_health_score !== undefined ? trendChart.stats.avg_health_score : '-'
                 )}
               </div>
               <span className="text-[11px] text-status-success mt-1 inline-flex items-center gap-1">
@@ -1661,13 +1661,13 @@ export const TechDashboard: React.FC = () => {
             {/* Model Baseline Information Footer */}
             <div className="flex flex-wrap items-center justify-between text-[11px] text-text-subtle pt-1 px-1">
               <span>
-                • Thuật toán: <span className="font-mono text-text-main font-semibold">{forecastData?.trend_summary?.model_algorithm || 'Holt\'s Damped Linear Trend'}</span>
+                - Thuật toán: <span className="font-mono text-text-main font-semibold">{forecastData?.trend_summary?.model_algorithm || 'Holt\'s Damped Linear Trend'}</span>
               </span>
               <span>
-                • Sai số tuyệt đối trung bình: <span className="font-mono text-status-success font-semibold">{forecastData?.trend_summary?.mape !== undefined ? `${forecastData.trend_summary.mape}%` : '0.24%'}</span>
+                - Sai số tuyệt đối trung bình: <span className="font-mono text-status-success font-semibold">{forecastData?.trend_summary?.mape !== undefined ? `${forecastData.trend_summary.mape}%` : '0.24%'}</span>
               </span>
               <span>
-                • Độ tin cậy thống kê: <span className="font-mono text-brand-secondary font-semibold">95.0% CI</span>
+                - Độ tin cậy thống kê: <span className="font-mono text-brand-secondary font-semibold">95.0% CI</span>
               </span>
             </div>
           </div>
@@ -1713,7 +1713,7 @@ export const TechDashboard: React.FC = () => {
                     : '+3.14%'}
                 </div>
                 <span className="text-[10px] text-text-subtle mt-1">
-                  Chu kỳ {forecastSteps} tháng {forecastData?.trend_summary?.growth_rate !== undefined ? `• ${forecastData.trend_summary.growth_rate >= 0 ? '+' : ''}${(forecastData.trend_summary.growth_rate * 100).toFixed(2)}%/tháng` : ''}
+                  Chu kỳ {forecastSteps} tháng {forecastData?.trend_summary?.growth_rate !== undefined ? `- ${forecastData.trend_summary.growth_rate >= 0 ? '+' : ''}${(forecastData.trend_summary.growth_rate * 100).toFixed(2)}%/tháng` : ''}
                 </span>
               </div>
 

@@ -7,7 +7,7 @@ namespace GatewayService.Middleware;
 /// phản hồi, thời gian xử lý (ms), định danh người gọi và trace id.
 ///
 /// Đặt ĐẦU pipeline (trước CORS/rate-limiter/proxy) để bắt cả các request bị
-/// chặn sớm — ví dụ 429 do rate limit — chứ không chỉ request proxied thành công.
+/// chặn sớm - ví dụ 429 do rate limit - chứ không chỉ request proxied thành công.
 ///
 /// Mức log theo kết quả:
 ///   - >= 500 : Error
@@ -28,7 +28,7 @@ public sealed class RequestLoggingMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        // Đường dẫn nội bộ của gateway — không log để tránh nhiễu
+        // Đường dẫn nội bộ của gateway - không log để tránh nhiễu
         if (IsSkipped(context.Request.Path))
         {
             await _next(context);
@@ -92,7 +92,7 @@ public sealed class RequestLoggingMiddleware
         {
             // "Bearer eyJhbGciOi..." -> lấy 12 ký tự cuối payload làm dấu vết ngắn
             var fingerprint = auth.Length <= 12 ? auth : auth[^12..];
-            return $"bearer=…{fingerprint}";
+            return $"bearer=...{fingerprint}";
         }
 
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";

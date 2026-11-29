@@ -340,7 +340,7 @@ export const AdminCrawler: React.FC = () => {
             Giám sát &amp; Cấu hình GitHub Crawler Engine
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            FastAPI Service :8000 • Đồng bộ dữ liệu kho mã nguồn, cấu hình chu kỳ Cronjob và điều phối volume cào.
+            FastAPI Service :8000 - Đồng bộ dữ liệu kho mã nguồn, cấu hình chu kỳ Cronjob và điều phối volume cào.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -374,7 +374,7 @@ export const AdminCrawler: React.FC = () => {
             {systemStats.rateLimitRemaining.toLocaleString()} / {systemStats.rateLimitTotal.toLocaleString()}
           </div>
           <div className="text-xs text-status-success flex items-center gap-1 mt-1">
-            <AppIcon name="CheckCircle" size={12} /> Hạn ngạch an toàn • Tự động Token Swap
+            <AppIcon name="CheckCircle" size={12} /> Hạn ngạch an toàn - Tự động Token Swap
           </div>
         </Card>
 
@@ -432,7 +432,7 @@ export const AdminCrawler: React.FC = () => {
               Cấu hình Hoạt Động &amp; Điều Khiển Crawler (crawl_config.json)
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
-              Cấu hình trực tiếp Microservice `CrawlerGithubService` • Tự động điều chỉnh lịch trình APScheduler ngay khi lưu
+              Cấu hình trực tiếp Microservice `CrawlerGithubService` - Tự động điều chỉnh lịch trình APScheduler ngay khi lưu
             </p>
           </div>
           {saveMessage && (
@@ -889,7 +889,7 @@ export const AdminCrawler: React.FC = () => {
                       className="text-text-muted hover:text-status-danger transition-colors ml-1"
                       title="Xóa query"
                     >
-                      ×
+                      x
                     </button>
                   </span>
                 ))}
@@ -1039,13 +1039,13 @@ export const AdminCrawler: React.FC = () => {
                       )}
                     </td>
                     <td className="py-3 px-4 text-xs font-mono text-text-muted">
-                      {job.durationSeconds != null ? `${job.durationSeconds}s` : '—'}
+                      {job.durationSeconds != null ? `${job.durationSeconds}s` : '-'}
                     </td>
                     <td className="py-3 px-4 text-xs font-mono text-text-muted">
                       {job.rateLimitRemaining != null ? (
                         <span className="text-status-success font-semibold">{job.rateLimitRemaining}</span>
                       ) : (
-                        '—'
+                        '-'
                       )}
                     </td>
                     <td className="py-3 px-4 text-xs text-text-muted font-mono">
@@ -1122,7 +1122,7 @@ export const AdminCrawler: React.FC = () => {
               </div>
               <div>
                 <span className="text-text-muted">Thời lượng: </span>
-                <span className="font-mono">{selectedJobForModal.durationSeconds != null ? `${selectedJobForModal.durationSeconds}s` : '—'}</span>
+                <span className="font-mono">{selectedJobForModal.durationSeconds != null ? `${selectedJobForModal.durationSeconds}s` : '-'}</span>
               </div>
               <div>
                 <span className="text-text-muted">Tổng repo xử lý: </span>
@@ -1131,7 +1131,7 @@ export const AdminCrawler: React.FC = () => {
               <div>
                 <span className="text-text-muted">Rate limit còn lại: </span>
                 <span className="font-mono text-status-success font-semibold">
-                  {selectedJobForModal.rateLimitRemaining ?? '—'}
+                  {selectedJobForModal.rateLimitRemaining ?? '-'}
                 </span>
               </div>
             </div>

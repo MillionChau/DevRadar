@@ -98,7 +98,7 @@ export const AdminServices: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <div className="font-bold text-sm text-text-main">{svc.name}</div>
-                <div className="text-xs text-text-subtle font-mono">{svc.type} • :{svc.port}</div>
+                <div className="text-xs text-text-subtle font-mono">{svc.type} - :{svc.port}</div>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-status-success/15 text-status-success border border-status-success/30">
                 <span className="w-2 h-2 rounded-full bg-status-success animate-pulse" />
@@ -167,7 +167,7 @@ export const AdminServices: React.FC = () => {
                 paged.map((log, idx) => (
                   <tr key={log.id || idx} className="hover:bg-surface-elevated/40">
                     <td className="py-2.5 px-4 text-text-subtle whitespace-nowrap">
-                      {log.timestamp ? new Date(log.timestamp).toLocaleString('vi-VN') : '—'}
+                      {log.timestamp ? new Date(log.timestamp).toLocaleString('vi-VN') : '-'}
                     </td>
                     <td className="py-2.5 px-4 text-brand-secondary font-semibold">{log.service}</td>
                     <td className="py-2.5 px-4">
@@ -184,7 +184,7 @@ export const AdminServices: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-2.5 px-4 text-text-main break-all">
-                      {log.method && log.path ? `[${log.method}] ${log.path} (${log.status_code ?? 200}) — ` : ''}
+                      {log.method && log.path ? `[${log.method}] ${log.path} (${log.status_code ?? 200}) - ` : ''}
                       {log.message}
                     </td>
                   </tr>

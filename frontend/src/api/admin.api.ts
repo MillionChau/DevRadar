@@ -33,9 +33,7 @@ export const adminApi = {
     });
   },
 
-  // -------------------------------------------------------------
   // Quản lý Bài viết Admin (UC-52 -> UC-56)
-  // -------------------------------------------------------------
   /** Bảng quản trị danh sách toàn bộ bài viết (UC-52) */
   getPosts: async (params?: {
     pageNumber?: number;
@@ -91,9 +89,7 @@ export const adminApi = {
     return res.data || res;
   },
 
-  // -------------------------------------------------------------
   // Quản lý Bình luận Admin (UC-57 -> UC-60)
-  // -------------------------------------------------------------
   /** Bảng quản trị danh sách toàn bộ bình luận (UC-57) */
   getComments: async (params?: {
     pageNumber?: number;
@@ -131,9 +127,7 @@ export const adminApi = {
     return apiClient.delete(`/community/api/admin/comments/${id}`);
   },
 
-  // -------------------------------------------------------------
   // Quản lý TechZones Phía Admin (UC-69 -> UC-74)
-  // -------------------------------------------------------------
   createTechZone: async (payload: { name: string; slug: string; description?: string; colorCode?: string; tags?: string }): Promise<any> => {
     return apiClient.post('/community/api/admin/techzones', payload);
   },
@@ -146,9 +140,7 @@ export const adminApi = {
     return apiClient.delete(`/community/api/admin/techzones/${id}`);
   },
 
-  // -------------------------------------------------------------
   // Quản lý Tài khoản Người Dùng (UC-51, UC-66)
-  // -------------------------------------------------------------
   getUsers: async (page = 1, pageSize = 20, search = ''): Promise<any> => {
     return apiClient.get('/identity/api/v1/Users', { params: { searchTerm: search, pageNumber: page, pageSize } });
   },
@@ -268,9 +260,7 @@ export const adminApi = {
     return apiClient.put(`/identity/api/v1/Users/${id}/role`, { role });
   },
 
-  // -------------------------------------------------------------
   // Quản lý Crawler & Thống kê Toàn Sàn (UC-75 -> UC-81)
-  // -------------------------------------------------------------
   /** Lấy cấu hình các chỉ tiêu cào dữ liệu GitHub (UC-80) */
   getCrawlerConfig: async (): Promise<any> => {
     return apiClient.get('/crawler/analytics/crawl-config');
