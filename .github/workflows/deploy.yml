@@ -172,11 +172,11 @@ jobs:
           if [[ "${{ matrix.service }}" == "quality" ]]; then
             pip install -r services/QualityService/requirements.txt
             cd services/QualityService
-            pytest tests/test_api_routes.py tests/test_cleaner.py tests/test_normalizer.py tests/test_rules.py tests/test_scorer.py tests/test_tokenizer.py tests/test_core_models.py -v
+            python -m pytest tests/test_api_routes.py tests/test_cleaner.py tests/test_normalizer.py tests/test_rules.py tests/test_scorer.py tests/test_tokenizer.py tests/test_core_models.py -v
           else
             pip install -r services/CrawlerGithubService/requirements.txt
             cd services/CrawlerGithubService
-            pytest tests/test_api_routes.py tests/test_core_models.py tests/test_token_manager.py -v
+            python -m pytest tests/test_api_routes.py tests/test_core_models.py tests/test_token_manager.py -v
           fi
 
   # ------------------------------------------------------------------
