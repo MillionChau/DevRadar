@@ -32,12 +32,21 @@ export const TechCompare: React.FC = () => {
     { key: 'techStackDepth', label: 'Động lực Tăng trưởng' },
   ];
 
-  // Tải danh sách công nghệ sẵn có trong MongoDB
+  // Tải danh sách công nghệ đồng bộ cùng bộ dữ liệu Dashboard (trend-series)
   useEffect(() => {
     analyticsApi
-      .getAvailableTechnologies()
-      .then((techs) => {
-        if (techs && techs.length > 0) {
+      .getTrendChart({ period: '90d', top_n: 10 })
+      .then((res) => {
+        const seriesList = Array.isArray(res?.series) ? res.series : [];
+        if (seriesList.length > 0) {
+          const techs: AvailableTech[] = seriesList.map((s: any) => ({
+            name: s.name,
+            repo_count: Number(s.repository_count ?? 0),
+            total_stars: Number(s.total_stars ?? 0),
+            total_forks: 0,
+            health_score: Math.round(Number(s.current_score ?? 0) * 10) / 10,
+            health_level: s.health_level || 'HEALTHY',
+          }));
           setAvailableTechs(techs);
           if (!techs.some((t) => t.name.toLowerCase() === techA.toLowerCase())) {
             setTechA(techs[0].name);
