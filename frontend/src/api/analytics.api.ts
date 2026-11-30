@@ -56,14 +56,6 @@ export const analyticsApi = {
     return apiClient.post('/crawler/analytics/language-health', payload);
   },
 
-  /** Lấy chuỗi lịch sử điểm sức khỏe ngôn ngữ lập trình */
-  getLanguageHealthHistory: async (language: string, limit = 30): Promise<any[]> => {
-    const res = await apiClient.get<any>('/crawler/analytics/language-health/history', {
-      params: { language, limit },
-    });
-    return Array.isArray(res) ? res : res.data || [];
-  },
-
   /** Xem thống kê dữ liệu toàn hệ thống Admin (UC-81) */
   getSystemOverview: async (): Promise<any> => {
     return apiClient.get('/crawler/analytics/system-overview');
@@ -287,12 +279,6 @@ export const analyticsApi = {
   /** So sánh đối đầu 2 hệ sinh thái công nghệ trên 5 trục Radar (UC-12) */
   compareTechnologies: async (tech1: string, tech2: string): Promise<any> => {
     return apiClient.get('/crawler/analytics/compare-tech', { params: { tech1, tech2 } });
-  },
-
-  /** Lấy danh sách các hệ sinh thái công nghệ sẵn có trong kho mã để so sánh */
-  getAvailableTechnologies: async (): Promise<any[]> => {
-    const res = await apiClient.get<any>('/crawler/analytics/available-techs');
-    return Array.isArray(res) ? res : res.data || [];
   },
 };
 
