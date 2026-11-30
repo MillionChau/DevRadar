@@ -93,6 +93,12 @@ class SignalRService {
     }
   }
 
+  public async invoke(target: string, ...args: any[]) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ type: 1, target, arguments: args }) + '\x1e');
+    }
+  }
+
   public disconnect() {
     this.isIntentionalClose = true;
     this.ws?.close();

@@ -10,6 +10,7 @@ import MarkdownRenderer from '../../components/common/MarkdownRenderer';
 import { Tooltip } from '../../components/common/Tooltip';
 import { Comment, Post } from '../../types';
 import { communityApi, authApi } from '../../api';
+import { communityHub } from '../../api/signalr.service';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { getSafeAvatarUrl, resolveAuthorFromProfile } from '../../utils/avatarHelper';
@@ -272,6 +273,100 @@ export const PostDetail: React.FC = () => {
       .finally(() => {
         setIsLoadingComments(false);
       });
+  }, [id]);
+
+  // Kết nối SignalR Realtime cho chi tiết bài viết (bình luận mới, xóa bình luận, lượt thích)
+  useEffect(() => {
+    if (!id) return;
+    let joined = false;
+
+    const setupRealtime = async () => {
+      try {
+        await communityHub.connect();
+        await communityHub.invoke('JoinPost', id);
+        joined = true;
+      } catch {
+        // Ignore transient SignalR join error
+      }
+    };
+    setupRealtime();
+
+    const handleLikeChanged = (payload: any) => {
+      if (!payload || (payload.postId && payload.postId !== id)) return;
+      if (typeof (payload.likesCount ?? payload.likeCount) === 'number') {
+        setLikeCount(payload.likesCount ?? payload.likeCount);
+      }
+    };
+
+    const handleCommentCreated = async (dto: any) => {
+      if (!dto || (dto.postId && dto.postId !== id)) return;
+      const authorId = dto.authorId || dto.createdBy;
+      let resolvedAuthor = {
+        displayName: dto.authorName || dto.authorUsername || 'DevRadar Member',
+        userName: dto.authorUsername || 'developer',
+        avatarUrl: getSafeAvatarUrl(dto.authorAvatarUrl || dto.authorAvatar, dto.authorUsername || dto.authorName, 'Member'),
+      };
+      if (authorId) {
+        try {
+          const prof = await authApi.getUserPublicProfile(authorId);
+          if (prof) {
+            resolvedAuthor = resolveAuthorFromProfile(prof, { id: authorId, ...resolvedAuthor });
+          }
+        } catch {
+          // fallback
+        }
+      }
+      const newComment: Comment = {
+        id: dto.id,
+        postId: dto.postId || id,
+        authorId,
+        author: {
+          id: authorId,
+          displayName: resolvedAuthor.displayName,
+          userName: resolvedAuthor.userName,
+          avatarUrl: resolvedAuthor.avatarUrl,
+          reputationScore: dto.authorReputationPoints ?? 0,
+        },
+        content: dto.content || '',
+        likeCount: dto.likesCount ?? 0,
+        isLiked: false,
+        createdAt: dto.createdDate ? new Date(dto.createdDate).toLocaleString('vi-VN') : 'Vừa xong',
+        replies: [],
+      };
+      setComments((prev) => {
+        if (dto.parentCommentId) {
+          return prev.map((c) =>
+            c.id === dto.parentCommentId && !(c.replies || []).some((r) => r.id === newComment.id)
+              ? { ...c, replies: [...(c.replies || []), newComment] }
+              : c
+          );
+        }
+        return prev.some((c) => c.id === newComment.id) ? prev : [...prev, newComment];
+      });
+    };
+
+    const handleCommentDeleted = (payload: any) => {
+      const cid = payload?.commentId || payload?.id;
+      if (!cid) return;
+      setComments((prev) =>
+        prev
+          .filter((c) => c.id !== cid)
+          .map((c) => ({ ...c, replies: (c.replies || []).filter((r) => r.id !== cid) }))
+      );
+    };
+
+    communityHub.on('post-like-changed', handleLikeChanged);
+    communityHub.on('comment-created', handleCommentCreated);
+    communityHub.on('comment-deleted', handleCommentDeleted);
+
+    return () => {
+      communityHub.off('post-like-changed', handleLikeChanged);
+      communityHub.off('comment-created', handleCommentCreated);
+      communityHub.off('comment-deleted', handleCommentDeleted);
+      if (joined) {
+        communityHub.invoke('LeavePost', id).catch(() => {});
+      }
+    };
   }, [id]);
 
   const handleToggleLikePost = async () => {
