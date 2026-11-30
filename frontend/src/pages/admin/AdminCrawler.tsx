@@ -216,11 +216,23 @@ export const AdminCrawler: React.FC = () => {
     }
   };
 
+  const [isRealtime, setIsRealtime] = useState(true);
+
   useEffect(() => {
     fetchSystemOverview();
     fetchCrawlerConfig();
     fetchCrawlHistory();
   }, []);
+
+  // Realtime auto-polling cập nhật trạng thái Crawler liên tục không cần reload
+  useEffect(() => {
+    if (!isRealtime) return;
+    const timer = setInterval(() => {
+      fetchCrawlHistory();
+      fetchSystemOverview();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [isRealtime]);
 
   // Handle Save Configuration
   const handleSaveConfig = async (e: React.FormEvent) => {
@@ -355,6 +367,15 @@ export const AdminCrawler: React.FC = () => {
             }}
           >
             Làm mới dữ liệu
+          </Button>
+          <Button
+            variant={isRealtime ? 'primary' : 'outline'}
+            size="sm"
+            icon="Activity"
+            onClick={() => setIsRealtime((prev) => !prev)}
+            title="Bật / Tắt tự động cập nhật realtime mỗi 4 giây"
+          >
+            {isRealtime ? 'Realtime: BẬT' : 'Realtime: TẮT'}
           </Button>
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-status-success/15 text-status-success border border-status-success/30">
             <span className="w-2 h-2 rounded-full bg-status-success animate-pulse" />

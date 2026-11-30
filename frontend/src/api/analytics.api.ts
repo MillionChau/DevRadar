@@ -251,7 +251,7 @@ export const analyticsApi = {
     top_n?: number;
     languages?: string;
   }): Promise<any> => {
-    return apiClient.get('/crawler/analytics/trend-chart', { params });
+    return apiClient.get('/crawler/analytics/tech-dashboard/trend-series', { params });
   },
 
   /** Lấy danh mục đầy đủ các Ngôn ngữ & Framework thực tế từ cơ sở dữ liệu MongoDB Atlas */

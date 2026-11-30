@@ -328,10 +328,29 @@ export const Newsfeed: React.FC = () => {
       });
     };
 
+    const handleLikeChanged = (payload: any) => {
+      if (!payload?.postId) return;
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === payload.postId ? { ...p, likeCount: payload.likesCount ?? payload.likeCount ?? p.likeCount } : p
+        )
+      );
+    };
+
+    const handlePostDeleted = (payload: any) => {
+      if (!payload?.postId) return;
+      setPosts((prev) => prev.filter((p) => p.id !== payload.postId));
+      setQueuedRealtimePosts((prev) => prev.filter((p) => p.id !== payload.postId));
+    };
+
     communityHub.on('post-created', handleNewPost);
+    communityHub.on('post-like-changed', handleLikeChanged);
+    communityHub.on('post-deleted', handlePostDeleted);
 
     return () => {
       communityHub.off('post-created', handleNewPost);
+      communityHub.off('post-like-changed', handleLikeChanged);
+      communityHub.off('post-deleted', handlePostDeleted);
     };
   }, [user?.id, techZoneSlug, followedSlugs, mapRealtimePayloadToPost]);
 
@@ -612,6 +631,26 @@ export const Newsfeed: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Realtime new posts banner */}
+        {queuedRealtimePosts.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              const pending = [...queuedRealtimePosts];
+              setQueuedRealtimePosts([]);
+              setPosts((prev) => {
+                const seen = new Set(prev.map((p) => p.id));
+                const fresh = pending.filter((p) => !seen.has(p.id));
+                return [...fresh, ...prev];
+              });
+            }}
+            className="w-full py-2 px-4 rounded-card bg-brand-primary/10 hover:bg-brand-primary/15 border border-brand-primary/30 text-brand-primary text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+          >
+            <span className="w-2 h-2 rounded-full bg-brand-primary animate-pulse" />
+            <span>Có {queuedRealtimePosts.length} bài viết mới — Nhấn để xem ngay</span>
+          </button>
+        )}
 
         {/* Post Cards List */}
         <div className="flex flex-col gap-4">
