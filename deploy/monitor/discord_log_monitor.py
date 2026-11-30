@@ -46,8 +46,15 @@ SENSITIVE_PATH_PATTERN = re.compile(
     r"(/admin/|/crawl/tokens|/api/internal|/quality/relabel|/scheduler/)",
     re.IGNORECASE,
 )
+QUALITY_ABUSE_WINDOW_SECONDS = int(os.getenv("QUALITY_ABUSE_WINDOW_SECONDS", "300"))
+QUALITY_ABUSE_THRESHOLD = int(os.getenv("QUALITY_ABUSE_THRESHOLD", "2"))
+
 AI_MOD_PATTERN = re.compile(
-    r"(ModerationAutoHiddenEvent|moderation\.auto_hidden|ToxicityScore\s*>\s*0\.7)",
+    r"(ModerationAutoHiddenEvent|moderation\.auto_hidden|ToxicityScore\s*>\s*0\.7|\[QUALITY_FLAGGED\])",
+    re.IGNORECASE,
+)
+QUALITY_ABUSE_PATTERN = re.compile(
+    r"\[QUALITY_ABUSE\]\s+user=(?P<user>\S+)\s+authorId=(?P<author_id>\S+)\s+type=(?P<ctype>\S+)\s+toxicity=(?P<tox>\S+)\s+score=(?P<score>\d+)\s+reason=(?P<reason>.+)",
     re.IGNORECASE,
 )
 ACCOUNT_LOCK_PATTERN = re.compile(
@@ -154,6 +161,7 @@ def main():
 
     # Sliding windows lưu (timestamp, detail)
     sec_windows: dict[str, deque] = defaultdict(deque)
+    quality_abuse_windows: dict[str, deque] = defaultdict(deque)
 
     while True:
         now = int(time.time())
@@ -227,6 +235,19 @@ def main():
                                 sent_recent[sig] = now
                                 ai_mod_lines.append(f"🛡️ `{cname}`: `{clean[:220]}`")
 
+                        qa_match = QUALITY_ABUSE_PATTERN.search(clean)
+                        if qa_match:
+                            u_label = qa_match.group("user")
+                            a_id = qa_match.group("author_id")
+                            ctype = qa_match.group("ctype")
+                            tox = qa_match.group("tox")
+                            score = qa_match.group("score")
+                            reason = qa_match.group("reason")[:100]
+                            acct_key = f"{u_label}|{a_id}"
+                            quality_abuse_windows[acct_key].append(
+                                (now, f"• `{ctype}` | `tox={tox}` | `score={score}` — {reason}")
+                            )
+
                         # 3. Lỗi hệ thống nghiêm trọng / Token Pool
                         if ERROR_PATTERN.search(clean):
                             sig = f"err:{cname}:{clean[:120]}"
@@ -286,6 +307,23 @@ def main():
                     COLOR_CRITICAL,
                 )
             )
+
+        # Cảnh báo tài khoản đăng lạm dụng chức năng hệ thống (Quality / Moderation)
+        for acct_key, dq in list(quality_abuse_windows.items()):
+            while dq and now - dq[0][0] > QUALITY_ABUSE_WINDOW_SECONDS:
+                dq.popleft()
+            if len(dq) >= QUALITY_ABUSE_THRESHOLD and now - sent_recent.get(f"qabuse:{acct_key}", 0) >= 180:
+                sent_recent[f"qabuse:{acct_key}"] = now
+                u_label, a_id = acct_key.split("|", 1)
+                samples = "\n".join(x[1] for x in list(dq)[-5:])
+                embeds.append(
+                    make_embed(
+                        "🚨 CẢNH BÁO LẠM DỤNG HỆ THỐNG (Quality Monitor)",
+                        f"Tài khoản **{u_label}** (`{a_id}`) đã đăng **{len(dq)}** nội dung vi phạm/lạm dụng trong {QUALITY_ABUSE_WINDOW_SECONDS}s gần nhất.",
+                        COLOR_WARNING,
+                        [{"name": "Chi tiết các lượt bị gắn cờ", "value": samples[:1024], "inline": False}],
+                    )
+                )
 
         if ai_mod_lines:
             embeds.append(
