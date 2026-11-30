@@ -173,7 +173,7 @@ export const RepoHealth: React.FC = () => {
           stars: res.stars || 0,
           forks: res.forks || 0,
           openIssues: res.open_issues || 0,
-          overallScore: Math.round(res.overall_score || 85),
+          overallScore: Math.round(Number(res.overall_score ?? 85) * 10) / 10,
           grade: res.grade || 'A',
           metrics: {
             codeQuality: res.metrics?.codeQuality || 85,
@@ -204,7 +204,7 @@ export const RepoHealth: React.FC = () => {
         const resolvedFullName = res.full_name || query;
         const syncedScore = Math.round(Number(res.overall_score ?? 85) * 10) / 10;
         const syncedGrade = res.grade || (syncedScore >= 85 ? 'A+' : syncedScore >= 75 ? 'A' : syncedScore >= 60 ? 'B' : 'C');
-        setRepoList((prev) =>
+        setTableRepos((prev) =>
           prev.map((r) =>
             r.full_name.toLowerCase() === resolvedFullName.toLowerCase()
               ? { ...r, health_score: syncedScore, grade: syncedGrade }
@@ -737,7 +737,7 @@ export const RepoHealth: React.FC = () => {
                   <span className="text-[11px] text-text-subtle">Chỉ số tính toán trực quan từ kho mã nguồn mở MongoDB</span>
                 </div>
                 <span className="text-xs font-mono font-bold text-brand-secondary">
-                  Tổng hợp: {Math.round(repoData.overallScore)}/100
+                  Tổng hợp: {repoData.overallScore}/100
                 </span>
               </div>
 
