@@ -216,20 +216,22 @@ export const Newsfeed: React.FC = () => {
       })
       .catch(() => {});
 
-    // Tải danh sách sức khỏe hệ sinh thái công nghệ từ MongoDB
+    // Tải danh sách sức khỏe hệ sinh thái công nghệ đồng bộ cùng bộ dữ liệu Dashboard
     setIsLoadingHealth(true);
     analyticsApi
-      .getAvailableTechnologies()
-      .then((techs) => {
-        if (isMounted && Array.isArray(techs) && techs.length > 0) {
-          const mapped: TechHealthItem[] = techs.slice(0, 5).map((t: any) => {
-            const score = Math.round(t.health_score || 85);
+      .getTrendChart({ period: '90d', top_n: 5 })
+      .then((res) => {
+        const seriesList = Array.isArray(res?.series) ? res.series : [];
+        if (isMounted && seriesList.length > 0) {
+          const mapped: TechHealthItem[] = seriesList.slice(0, 5).map((s: any) => {
+            const rawScore = Number(s.current_score ?? 0);
+            const score = Math.round(rawScore * 10) / 10;
             const tier = score >= 90 ? 'A+' : score >= 85 ? 'A' : score >= 80 ? 'B+' : 'B';
             return {
-              name: t.name,
+              name: s.name,
               score,
               tier,
-              trend: (t.trend ? String(t.trend).replace(/^[\u2190-\u2199\s]+/, '') : '') || (t.growth_rate ? `+${(t.growth_rate * 100).toFixed(1)}%` : '+3.5%'),
+              trend: s.growth ? String(s.growth) : '0.0%',
               fillPct: Math.min(100, Math.max(10, score)),
             };
           });
