@@ -111,8 +111,7 @@ app.MapReverseProxy(proxyPipeline => {
           <Button
             variant="ghost"
             size="sm"
-            icon="arrowRight"
-            className="rotate-180"
+            icon="arrowLeft"
             onClick={() => navigate(-1)}
             tooltip="Quay lại trang chi tiết bài viết"
           >
