@@ -125,49 +125,57 @@ pwsh ./scripts/run-tests.ps1
 
 ---
 
-## 🌐 4B. Triển Khai Production (Windows + Docker Desktop + GHCR + Watchtower + Cloudflare Tunnel)
+## 🌐 4B. Triển Khai Production (Windows + Docker Desktop)
 
-> Hướng dẫn đầy đủ từng bước: [`deploy/DEPLOY.md`](deploy/DEPLOY.md)
+> Hướng dẫn đầy đủ: [`deploy/DEPLOY.md`](deploy/DEPLOY.md)
 
-`docker-compose.yml` ở trên dành cho **môi trường dev** (build tại chỗ, bind-mount code, mở port DB). Production dùng **`docker-compose.prod.yml`**:
+`docker-compose.yml` ở trên chỉ dành cho **môi trường dev**. Production dùng **`docker-compose.prod.yml`** — **không chạy song song hai file** trên cùng một máy (trùng tên container → lỗi `Conflict`).
 
 | Khác biệt | Dev (`docker-compose.yml`) | Production (`docker-compose.prod.yml`) |
 | :--- | :--- | :--- |
-| Image | `build:` tại máy | `ghcr.io/<owner>/devradar-<service>:latest` do GitHub Actions build |
-| Port ra host | 3000, 5000, 5432–5434, 9000–9001 | **Chỉ** `127.0.0.1:3000` (Nginx) cho Cloudflare Tunnel |
-| Secrets | Hard-code / mặc định | File `.env` (mẫu `.env.production.example`) |
+| Image | `build:` tại máy | `ghcr.io/<owner>/devradar-<service>:latest` (build trên máy bằng script hoặc do GitHub Actions build) |
+| Port ra host | 3000, 5000, 5432–5434, 9000–9001 | Chỉ `127.0.0.1:3000` (Nginx) và `127.0.0.1:3001` (Uptime Kuma) |
+| Secrets | Hard-code / mặc định | File `.env` |
 | `ASPNETCORE_ENVIRONMENT` | Development | Production |
-| Seed user test | Có (admin, chautantan, postman_user, moderator) | Không — chỉ Role/RBAC + admin (`SEED_ADMIN_PASSWORD`) |
-| MongoDB | Atlas (mặc định) | Atlas (mặc định) hoặc `--profile mongo-local` (1 container) |
-| Elasticsearch | Luôn chạy | Tùy chọn `--profile elasticsearch` |
-| Network | `devradar_default` (external) | Compose tự tạo `devradar_default` |
-| Healthcheck / log rotation | Một phần | Tất cả service + `json-file 10m × 5` |
-| Cập nhật | Thủ công | Watchtower tự pull image mới + báo Telegram |
+| Seed user test | Có | Không — chỉ Role/RBAC + admin (khi DB chưa có admin) |
+| MongoDB / Elasticsearch | Atlas / luôn chạy | Atlas (hoặc `--profile mongo-local`) / tùy chọn `--profile elasticsearch` |
+| Giám sát | — | Watchtower (Telegram), log-monitor (Discord), Uptime Kuma, healthcheck + log rotation |
+
+### Triển khai 1 lệnh (build ngay trên máy chủ)
 
 ```powershell
-copy .env.production.example .env      # điền secrets
-docker compose -f docker-compose.prod.yml config -q
-docker compose -f docker-compose.prod.yml --profile tunnel up -d
-pwsh .\deploy\scripts\smoke-test.ps1 -AdminPassword '<SEED_ADMIN_PASSWORD>'
+powershell -ExecutionPolicy Bypass -File .\deploy\scripts\deploy-prod.ps1        # pull code + build + thay container
+powershell -ExecutionPolicy Bypass -File .\deploy\scripts\deploy-prod.ps1 -Pull  # dùng image CI trên GHCR
 ```
 
-**CI/CD** (`.github/workflows/deploy.yml`): mỗi lần push lên `development`/`main`, workflow so sánh `git diff` để chỉ build service thay đổi (kể cả khi con trỏ submodule thay đổi), push tag `:latest` + `:<short-sha>` lên GHCR và báo Telegram. Watchtower trên máy chủ kiểm tra 5 phút/lần và rolling-restart container có image mới.
+Script tự `git pull` nhánh `development` + submodule, build 7 image prod, gỡ container ứng dụng cũ (không đụng DB/volume) và chạy lại stack. Kiểm tra: `docker compose -f docker-compose.prod.yml ps` (tất cả `healthy`) và `pwsh .\deploy\scripts\smoke-test.ps1 -AdminPassword '<...>'`.
 
-> ⚠️ Service .NET/Python là **git submodule**: commit + push thay đổi trong từng repo service trước, sau đó commit con trỏ submodule ở repo DevRadar thì CI mới build được phiên bản mới.
+### CI/CD tự động
 
-**Endpoint kiểm tra sức khỏe** (đều có thể gọi qua Nginx): `/healthz` (Nginx), `/identity/healthz`, `/community/healthz`, `/notification/healthz`, `/crawler/health`, `/quality/api/v1/quality/health`; Gateway nội bộ: `http://gateway-api:8080/healthz`.
+Push/merge vào **`development`** hoặc **`main`** → `.github/workflows/deploy.yml`: detect service thay đổi (`git diff`, kể cả con trỏ submodule) → unit test → build & push `:latest` + `:<short-sha>` lên GHCR → Telegram. Watchtower trên máy chủ kéo image mới sau ≤ 5 phút. Các nhánh khác (vd `DR-001`) không kích hoạt CI.
 
-**Biến cấu hình mới cho service .NET** (áp dụng cả dev, có giá trị mặc định tương thích):
+> ⚠️ Service .NET/Python là **git submodule**: commit + push trong từng repo service trước, rồi commit con trỏ submodule ở repo DevRadar (hoặc `.\deploy\scripts\push-all.ps1`).
+
+### Biến cấu hình bổ sung cho service .NET
 
 | Biến | Service | Ý nghĩa |
 | :--- | :--- | :--- |
-| `Cors__AllowedOrigins` | Gateway, Community, Notification | Danh sách origin, phân tách dấu phẩy (mặc định `http://localhost:3000,http://localhost:5173`) |
+| `Cors__AllowedOrigins` | Gateway, Community, Notification | Origin cho phép, phân tách dấu phẩy (mặc định `http://localhost:3000,http://localhost:5173`) |
 | `Swagger__Enabled` | Community | Bật Swagger ngoài môi trường Development |
-| `HttpsRedirection__Enabled` | Community | Mặc định `false` (TLS terminate ở Cloudflare/Nginx) |
+| `HttpsRedirection__Enabled` | Community | Mặc định `false` (TLS terminate ở Tailscale/Cloudflare) |
 | `Seed__TestUsers` | Identity | Mặc định `true` ở Development, `false` ở môi trường khác |
-| `Seed__AdminUserName` / `Seed__AdminEmail` / `Seed__AdminPassword` | Identity | Tài khoản admin khi `Seed__TestUsers=false` (mật khẩu ≥ 12 ký tự) |
+| `Seed__AdminUserName` / `Seed__AdminEmail` / `Seed__AdminPassword` | Identity | Tạo admin khi `Seed__TestUsers=false` **và** DB chưa có admin (mật khẩu ≥ 12 ký tự) |
 
-**Backup**: `deploy/backup/backup.ps1` (Windows Task Scheduler) / `backup.sh` (cron) — `pg_dump` 3 PostgreSQL + `mc mirror` MinIO, xoay vòng theo `BACKUP_RETENTION_DAYS`.
+### Giới hạn ứng dụng
+
+- Nội dung bài viết tối đa **50.000 ký tự** — đổi đồng thời `Community.Application/Common/Helpers/ContentLimits.cs` và `frontend/src/utils/contentLimits.ts`.
+- Upload qua Nginx 50 MB; avatar 5 MB; Gateway rate limit 300 req/phút (crawler 60).
+
+### Health check
+
+`/healthz` (Nginx), `/identity/healthz`, `/community/healthz`, `/notification/healthz`, `/crawler/health`, `/quality/api/v1/quality/health`; Gateway nội bộ `http://gateway-api:8080/healthz`.
+
+**Backup**: `deploy/backup/backup.ps1` (Task Scheduler) / `backup.sh` (cron) — `pg_dump` 3 PostgreSQL + `mc mirror` MinIO.
 
 ---
 
@@ -310,10 +318,17 @@ Phương pháp này thích hợp khi bạn đang phát triển, debug hoặc vi�
 ### ❓ Lỗi xung đột Port (Port Conflicts)
 - **Khắc phục**: Kiểm tra các tiến trình đang chiếm dụng port (`8000`, `8001`, `5001`, `9200`, `5433`). Tắt các ứng dụng đang chạy chiếm port hoặc thay đổi mapping port trong `docker-compose.yml` / `appsettings.json` / `.env`.
 
+### ❓ Production: `Conflict. The container name "/devradar-xxx" is already in use`
+- **Nguyên nhân**: container cũ (thường do từng chạy `docker-compose.yml` bản dev) giữ tên mà compose prod không nhận.
+- **Khắc phục**: dùng `.\deploy\scripts\deploy-prod.ps1` (tự gỡ container ứng dụng), hoặc `docker rm -f devradar-xxx` rồi `docker compose -f docker-compose.prod.yml up -d`. Không xóa container `*-db`, `minio`, `redis`, `rabbitmq` khi chưa chắc chắn.
+
+### ❓ Production: push code rồi nhưng web không đổi
+- Push nhầm nhánh (chỉ `development`/`main` kích hoạt CI), CI đỏ do unit test, máy chủ đang chạy bản dev (không có Watchtower), hoặc Watchtower `unauthorized` (thiếu `GHCR_USERNAME`/`GHCR_TOKEN`).
+- Cách nhanh nhất: chạy `.\deploy\scripts\deploy-prod.ps1` để build ngay trên máy.
+
 ### ❓ Production: container `unhealthy` / Gateway 502
-- Kiểm tra `docker compose -f docker-compose.prod.yml ps` và log service tương ứng. Các API .NET chỉ `healthy` khi `/healthz` trả 200 (cần DB migrate xong).
-- Thiếu biến bắt buộc → `docker compose -f docker-compose.prod.yml config -q` sẽ báo `... is required`.
-- Watchtower không kéo được image private → kiểm tra `GHCR_USERNAME` / `GHCR_TOKEN` (scope `read:packages`).
+- `docker compose -f docker-compose.prod.yml ps` và `docker logs <container> --tail 100`. API .NET chỉ `healthy` khi `/healthz` trả 200 (DB migrate xong).
+- Thiếu biến bắt buộc → `docker compose -f docker-compose.prod.yml config -q` báo `... is required`.
 
 ### ❓ QualityService không kết nối được Elasticsearch
 - **Khắc phục**: Đảm bảo container `devradar-elasticsearch` đang hoạt động ổn định (`docker compose ps`). Có thể chuyển `ELASTICSEARCH_ENABLED=false` trong `.env` của QualityService nếu muốn chạy thử nghiệm không cần Elasticsearch.

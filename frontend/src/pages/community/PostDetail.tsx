@@ -6,6 +6,7 @@ import Badge from '../../components/common/Badge';
 import Input, { Textarea } from '../../components/common/Input';
 import { AppIcon } from '../../components/common/Icon';
 import EmptyState from '../../components/common/EmptyState';
+import Modal from '../../components/common/Modal';
 import MarkdownRenderer, { MentionNamesContext } from '../../components/common/MarkdownRenderer';
 import { Tooltip } from '../../components/common/Tooltip';
 import { Comment, Post } from '../../types';
@@ -37,6 +38,12 @@ export const PostDetail: React.FC = () => {
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({});
   const [visibleCommentsCount, setVisibleCommentsCount] = useState<number>(10);
+  // Sửa / xóa nội dung của chính mình
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{ type: 'post' | 'comment'; id: string; parentId?: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const toggleReplies = (commentId: string) => {
     setExpandedReplies((prev) => ({
@@ -224,9 +231,10 @@ export const PostDetail: React.FC = () => {
 
           // Làm giàu thông tin tác giả thực tế từ authApi (Quản trị viên DevRadar, Châu Hoàng Tấn, v.v.)
           try {
-            const authorIds = Array.from(new Set(
-              items.map((c) => c.authorId || c.createdBy).filter(Boolean)
-            ));
+            // Gom authorId của cả bình luận gốc lẫn reply lồng trong c.replies (API trả reply dạng lồng nhau)
+            const collectIds = (list: any[]): string[] =>
+              list.flatMap((c) => [c.authorId || c.createdBy, ...collectIds(Array.isArray(c.replies) ? c.replies : [])]);
+            const authorIds = Array.from(new Set(collectIds(items).filter(Boolean)));
             const profileMap: Record<string, { displayName: string; userName: string; avatarUrl?: string }> = {};
             await Promise.allSettled(
               authorIds.map(async (aId) => {
@@ -375,13 +383,28 @@ export const PostDetail: React.FC = () => {
       );
     };
 
+    // Số like bình luận thay đổi (do bất kỳ ai) → chỉ cập nhật số đếm, giữ trạng thái "đã thích" của người xem
+    const handleCommentLikeChanged = (payload: any) => {
+      const cid = payload?.commentId;
+      if (!cid || typeof payload.likesCount !== 'number') return;
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === cid
+            ? { ...c, likeCount: payload.likesCount }
+            : { ...c, replies: (c.replies || []).map((r) => (r.id === cid ? { ...r, likeCount: payload.likesCount } : r)) }
+        )
+      );
+    };
+
     communityHub.on('post-like-changed', handleLikeChanged);
+    communityHub.on('comment-like-changed', handleCommentLikeChanged);
     communityHub.on('comment-created', handleCommentCreated);
     communityHub.on('comment-deleted', handleCommentDeleted);
 
     return () => {
       communityHub.off('post-like-changed', handleLikeChanged);
       communityHub.off('comment-created', handleCommentCreated);
+      communityHub.off('comment-like-changed', handleCommentLikeChanged);
       communityHub.off('comment-deleted', handleCommentDeleted);
       if (joined) {
         communityHub.invoke('LeavePost', id).catch(() => {});
@@ -435,41 +458,41 @@ export const PostDetail: React.FC = () => {
     }
   };
 
-  const handleToggleLikeComment = (commentId: string) => {
+  /** Cập nhật một bình luận (gốc hoặc reply) theo id */
+  const patchComment = (commentId: string, patch: (c: Comment) => Comment) =>
+    setComments((prev) =>
+      prev.map((c) =>
+        c.id === commentId
+          ? patch(c)
+          : { ...c, replies: (c.replies || []).map((r) => (r.id === commentId ? patch(r) : r)) }
+      )
+    );
+
+  const handleToggleLikeComment = async (commentId: string) => {
     if (!isAuthenticated) {
       warning('Vui lòng đăng nhập để thích bình luận.', 'Yêu cầu đăng nhập');
-      navigate('/login');
+      navigate('/auth/login');
       return;
     }
-    setComments((prevComments) =>
-      prevComments.map((comment) => {
-        if (comment.id === commentId) {
-          const isLiked = !comment.isLiked;
-          return {
-            ...comment,
-            isLiked,
-            likeCount: (comment.likeCount || 0) + (isLiked ? 1 : -1),
-          };
-        }
-        if (comment.replies && comment.replies.length > 0) {
-          return {
-            ...comment,
-            replies: comment.replies.map((reply) => {
-              if (reply.id === commentId) {
-                const isLiked = !reply.isLiked;
-                return {
-                  ...reply,
-                  isLiked,
-                  likeCount: (reply.likeCount || 0) + (isLiked ? 1 : -1),
-                };
-              }
-              return reply;
-            }),
-          };
-        }
-        return comment;
-      })
-    );
+    if (commentId.startsWith('c-')) return; // bình luận tạm chưa có id thật
+
+    // Cập nhật lạc quan, sau đó đồng bộ theo kết quả server
+    let before: { isLiked?: boolean; likeCount?: number } = {};
+    patchComment(commentId, (c) => {
+      before = { isLiked: c.isLiked, likeCount: c.likeCount };
+      const isLiked = !c.isLiked;
+      return { ...c, isLiked, likeCount: Math.max(0, (c.likeCount || 0) + (isLiked ? 1 : -1)) };
+    });
+
+    try {
+      const result = await communityApi.toggleLikeComment(commentId);
+      if (result) {
+        patchComment(commentId, (c) => ({ ...c, isLiked: result.isLiked, likeCount: result.likesCount }));
+      }
+    } catch (err: any) {
+      patchComment(commentId, (c) => ({ ...c, isLiked: before.isLiked, likeCount: before.likeCount ?? 0 }));
+      error(err?.message || 'Không thể thích bình luận. Vui lòng thử lại.', 'Lỗi');
+    }
   };
 
   const handleSendComment = async (e: React.FormEvent) => {
@@ -605,6 +628,105 @@ export const PostDetail: React.FC = () => {
     }
   };
 
+  // ===== Sửa / xóa nội dung của chính mình =====
+  const isAdmin = user?.role === 'Admin';
+  const isOwner = (authorId?: string) =>
+    !!user?.id && !!authorId && authorId.toLowerCase() === String(user.id).toLowerCase();
+  const postAuthorId = (post as any)?.authorId || (post as any)?.author?.id;
+
+  const startEditComment = (c: Comment) => {
+    setEditingCommentId(c.id);
+    setEditText(c.content);
+  };
+
+  const handleSaveEditComment = async (commentId: string) => {
+    const content = editText.trim();
+    if (!content) return;
+    setIsSavingEdit(true);
+    try {
+      await communityApi.updateMyComment(commentId, content);
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === commentId
+            ? { ...c, content }
+            : { ...c, replies: (c.replies || []).map((r) => (r.id === commentId ? { ...r, content } : r)) }
+        )
+      );
+      setEditingCommentId(null);
+      success('Đã cập nhật bình luận.');
+    } catch (err: any) {
+      error(err?.message || 'Không thể cập nhật bình luận.', 'Lỗi');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    try {
+      if (pendingDelete.type === 'post') {
+        await communityApi.deleteMyPost(pendingDelete.id);
+        success('Đã xóa bài viết.');
+        navigate('/');
+        return;
+      }
+      await communityApi.deleteMyComment(pendingDelete.id);
+      const cid = pendingDelete.id;
+      setComments((prev) =>
+        prev.filter((c) => c.id !== cid).map((c) => ({ ...c, replies: (c.replies || []).filter((r) => r.id !== cid) }))
+      );
+      success('Đã xóa bình luận.');
+    } catch (err: any) {
+      error(err?.message || 'Không thể xóa. Vui lòng thử lại.', 'Lỗi');
+    } finally {
+      setIsDeleting(false);
+      setPendingDelete(null);
+    }
+  };
+
+  /** Nút Sửa / Xóa cho bình luận (chỉ tác giả được sửa; tác giả hoặc Admin được xóa) */
+  const renderCommentOwnerActions = (c: Comment, parentId?: string) => {
+    const owner = isOwner(c.authorId);
+    if (!owner && !isAdmin) return null;
+    if (c.id.startsWith('c-')) return null; // bình luận tạm chưa có id thật
+    const btn = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-text-muted hover:text-text-main hover:bg-surface-elevated transition-colors';
+    return (
+      <>
+        {owner && (
+          <button type="button" className={btn} onClick={() => startEditComment(c)}>
+            <AppIcon name="edit" size={12} />
+            <span>Sửa</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className={`${btn} hover:!text-status-danger`}
+          onClick={() => setPendingDelete({ type: 'comment', id: c.id, parentId })}
+        >
+          <AppIcon name="trash" size={12} />
+          <span>Xóa</span>
+        </button>
+      </>
+    );
+  };
+
+  /** Nội dung bình luận hoặc ô chỉnh sửa tại chỗ */
+  const renderCommentBody = (c: Comment) =>
+    editingCommentId === c.id ? (
+      <div className="flex flex-col gap-2">
+        <Textarea value={editText} onChange={(e: any) => setEditText(e.target.value)} rows={3} className="text-xs" />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setEditingCommentId(null)}>Hủy</Button>
+          <Button variant="primary" size="sm" isLoading={isSavingEdit} disabled={!editText.trim()} onClick={() => handleSaveEditComment(c.id)}>
+            Lưu
+          </Button>
+        </div>
+      </div>
+    ) : (
+      <MarkdownRenderer content={c.content} isComment={true} />
+    );
+
   // username (lowercase) -> tên hiển thị: chip @mention hiển thị cùng tên với tác giả bình luận
   const mentionNames = React.useMemo(() => {
     const map: Record<string, string> = {};
@@ -676,15 +798,43 @@ export const PostDetail: React.FC = () => {
               </div>
             </div>
 
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="plus"
-              className="shrink-0 self-start sm:self-auto whitespace-nowrap"
-              tooltip="Theo dõi tác giả để nhận thông báo bài viết mới"
-            >
-              Theo dõi
-            </Button>
+            <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+              {isOwner(postAuthorId) && hasPermission('SOCIAL_POSTS.UPDATE') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="edit"
+                  className="whitespace-nowrap"
+                  onClick={() => navigate(`/editor/edit/${post.id}`)}
+                  tooltip="Chỉnh sửa bài viết của bạn"
+                >
+                  Sửa
+                </Button>
+              )}
+              {((isOwner(postAuthorId) && hasPermission('SOCIAL_POSTS.DELETE')) || isAdmin) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="trash"
+                  className="whitespace-nowrap text-status-danger"
+                  onClick={() => setPendingDelete({ type: 'post', id: post.id })}
+                  tooltip="Xóa bài viết"
+                >
+                  Xóa
+                </Button>
+              )}
+              {!isOwner(postAuthorId) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="plus"
+                  className="whitespace-nowrap"
+                  tooltip="Theo dõi tác giả để nhận thông báo bài viết mới"
+                >
+                  Theo dõi
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Title & Tags & Metadata */}
@@ -842,7 +992,7 @@ export const PostDetail: React.FC = () => {
                       </div>
                     </div>
                     <div className="text-xs text-text-main leading-relaxed">
-                      <MarkdownRenderer content={comment.content} isComment={true} />
+                      {renderCommentBody(comment)}
                     </div>
 
                     {/* Comment Actions: Like & Reply */}
@@ -880,6 +1030,7 @@ export const PostDetail: React.FC = () => {
                           <span>Trả lời</span>
                         </button>
                       </Tooltip>
+                      {renderCommentOwnerActions(comment)}
                     </div>
 
                     {/* Inline Reply Box for Comment */}
@@ -957,7 +1108,7 @@ export const PostDetail: React.FC = () => {
                                   <span className="text-[10px] text-text-subtle">{reply.createdAt}</span>
                                 </div>
                                 <div className="text-xs text-text-muted leading-relaxed pl-7">
-                                  <MarkdownRenderer content={reply.content} isComment={true} />
+                                  {renderCommentBody(reply)}
                                 </div>
 
                                 {/* Reply Actions: Like & Reply */}
@@ -991,6 +1142,7 @@ export const PostDetail: React.FC = () => {
                                     <AppIcon name="reply" size={12} />
                                     <span>Trả lời</span>
                                   </button>
+                                  {renderCommentOwnerActions(reply, comment.id)}
                                 </div>
 
                                 {/* Inline Reply Box for nested reply */}
@@ -1152,6 +1304,27 @@ export const PostDetail: React.FC = () => {
         )}
       </div>
     </div>
+
+    <Modal
+      isOpen={pendingDelete !== null}
+      onClose={() => !isDeleting && setPendingDelete(null)}
+      title={pendingDelete?.type === 'post' ? 'Xóa bài viết?' : 'Xóa bình luận?'}
+      maxWidth="sm"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" disabled={isDeleting} onClick={() => setPendingDelete(null)}>Hủy</Button>
+          <Button variant="primary" size="sm" icon="trash" isLoading={isDeleting} onClick={handleConfirmDelete} className="!bg-status-danger">
+            Xóa
+          </Button>
+        </div>
+      }
+    >
+      <p className="text-sm text-text-muted">
+        {pendingDelete?.type === 'post'
+          ? 'Bài viết sẽ bị gỡ khỏi bảng tin cùng toàn bộ bình luận. Thao tác này không thể hoàn tác từ giao diện.'
+          : 'Bình luận sẽ bị xóa khỏi bài viết. Thao tác này không thể hoàn tác.'}
+      </p>
+    </Modal>
     </MentionNamesContext.Provider>
   );
 };

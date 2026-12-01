@@ -15,20 +15,10 @@ export const EditPost: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
 
-  const [title, setTitle] = useState('Kiến trúc Microservices với .NET 10, YARP Reverse Proxy & PostgreSQL');
-  const [techZone, setTechZone] = useState('dotnet');
-  const [tagsInput, setTagsInput] = useState('dotnet10, microservices, yarp, postgres');
-  const [content, setContent] = useState(`## Giới thiệu giải pháp
-
-Bài viết trình bày chi tiết cách thiết kế hệ thống **DevRadar** sử dụng kiến trúc Microservices phân tán kết nối qua YARP Gateway và PostgreSQL.
-
-\`\`\`csharp
-app.MapReverseProxy(proxyPipeline => {
-    proxyPipeline.UseRateLimiter();
-    proxyPipeline.UseTokenRotation();
-});
-\`\`\`
-`);
+  const [title, setTitle] = useState('');
+  const [techZone, setTechZone] = useState('');
+  const [tagsInput, setTagsInput] = useState('');
+  const [content, setContent] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split');
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -61,10 +51,13 @@ app.MapReverseProxy(proxyPipeline => {
       .getPostById(id)
       .then((data: any) => {
         if (data) {
-          const lines = (data.content || '').split('\n').filter(Boolean);
-          if (lines.length > 0) {
-            setTitle(lines[0].replace(/^[#\s*]+/, ''));
-            setContent(lines.slice(1).join('\n'));
+          // Dòng đầu tiên không rỗng là tiêu đề "# ..."; phần còn lại giữ NGUYÊN dòng trống
+          // (trước đây filter(Boolean) làm mất xuống dòng, hỏng đoạn văn & khối code khi sửa bài)
+          const lines = (data.content || '').replace(/\r\n/g, '\n').split('\n');
+          const titleIdx = lines.findIndex((l: string) => l.trim() !== '');
+          if (titleIdx >= 0 && /^#\s/.test(lines[titleIdx].trim())) {
+            setTitle(lines[titleIdx].replace(/^[#\s*]+/, ''));
+            setContent(lines.slice(titleIdx + 1).join('\n').replace(/^\n+/, ''));
           } else {
             setContent(data.content || '');
           }
