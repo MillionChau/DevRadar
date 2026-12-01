@@ -7,34 +7,34 @@ import Input, { Textarea } from '../../components/common/Input';
 import { AppIcon } from '../../components/common/Icon';
 import MarkdownRenderer from '../../components/common/MarkdownRenderer';
 import MarkdownEditorToolbar from '../../components/common/MarkdownEditorToolbar';
-import { communityApi } from '../../api';
+import { communityApi, apiClient } from '../../api';
 import { TechZone } from '../../types';
 import { toast } from '../../context/ToastContext';
+
+// Gợi ý mờ cho ô soạn thảo (không phải nội dung mặc định)
+const CONTENT_PLACEHOLDER = `## Giới thiệu giải pháp
+
+Mô tả vấn đề và cách tiếp cận. Hỗ trợ markdown: **in đậm**, *nghiêng*, \`inline code\`...
+
+\`\`\`csharp
+builder.Services.AddReverseProxy()
+    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+\`\`\`
+
+### Các điểm mấu chốt
+1. Ý chính thứ nhất
+2. Ý chính thứ hai`;
 
 export const CreatePost: React.FC = () => {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [techZone, setTechZone] = useState('');
   const [techZoneList, setTechZoneList] = useState<TechZone[]>([]);
-  const [tagsInput, setTagsInput] = useState('dotnet10, microservices');
-  const [content, setContent] = useState(`## Giới thiệu giải pháp
-
-Bài viết trình bày chi tiết cách thiết kế hệ thống **DevRadar** sử dụng kiến trúc Microservices phân tán.
-
-\`\`\`csharp
-public void ConfigureServices(IServiceCollection services)
-{
-    services.AddReverseProxy()
-            .LoadFromConfig(Configuration.GetSection("ReverseProxy"));
-}
-\`\`\`
-
-### Các điểm mấu chốt:
-1. Xác thực tập trung với JWT Token Rotation.
-2. Kiểm duyệt tự động qua AI Toxicity.
-`);
+  const [tagsInput, setTagsInput] = useState('');
+  const [content, setContent] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [aiWarning, setAiWarning] = useState<string | null>(null);
+  const [isCheckingAI, setIsCheckingAI] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split');
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -121,6 +121,45 @@ public void ConfigureServices(IServiceCollection services)
     }
   };
 
+  /** Kiểm tra trước nội dung bằng QualityService thật (không còn cảnh báo mô phỏng) */
+  const handleCheckAI = async () => {
+    if (!title.trim() && !content.trim()) {
+      setErrorMessage('Vui lòng nhập tiêu đề hoặc nội dung trước khi kiểm tra AI');
+      return;
+    }
+    setIsCheckingAI(true);
+    setAiWarning(null);
+    setErrorMessage('');
+    try {
+      const res: any = await apiClient.post('/quality/api/v1/quality/analyze', {
+        content: `# ${title.trim()}\n\n${content.trim()}`,
+        content_type: 'post',
+      });
+      const result = res?.data ?? res;
+      const toxicity: string | undefined = result?.toxicity?.label;
+      const isUnsafe = toxicity !== undefined && toxicity !== 'safe';
+
+      if (result && (result.is_valid === false || isUnsafe)) {
+        const reasons: string[] = [];
+        if (isUnsafe) reasons.push(`mức độ độc hại: ${toxicity}`);
+        if (result.is_it === false) reasons.push('nội dung có thể không thuộc lĩnh vực CNTT');
+        if (result.moderation_reason) reasons.push(result.moderation_reason);
+        setAiWarning(
+          `QualityService phát hiện nội dung có thể vi phạm tiêu chuẩn cộng đồng (${reasons.join('; ') || 'không hợp lệ'}). Vui lòng điều chỉnh trước khi xuất bản.`
+        );
+      } else {
+        toast.success(
+          `Nội dung hợp lệ — điểm chất lượng ${result?.quality_score ?? '?'}/100 (${result?.quality_level ?? 'n/a'}).`,
+          'Kiểm tra AI QualityService'
+        );
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Không kết nối được QualityService', 'Kiểm tra AI');
+    } finally {
+      setIsCheckingAI(false);
+    }
+  };
+
   const parsedTags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
 
   return (
@@ -131,8 +170,7 @@ public void ConfigureServices(IServiceCollection services)
           <Button
             variant="ghost"
             size="sm"
-            icon="arrowRight"
-            className="rotate-180"
+            icon="arrowLeft"
             onClick={() => navigate(-1)}
             tooltip="Quay lại trang trước"
           >
@@ -146,10 +184,12 @@ public void ConfigureServices(IServiceCollection services)
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setAiWarning(aiWarning ? null : 'Cảnh báo mẫu: Nội dung có thể vi phạm tiêu chuẩn cộng đồng.')}
-            tooltip="Bật/tắt kiểm tra mô phỏng cảnh báo AI Toxicity"
+            icon="cpu"
+            isLoading={isCheckingAI}
+            onClick={handleCheckAI}
+            tooltip="Kiểm tra độc hại & chất lượng nội dung bằng QualityService trước khi xuất bản"
           >
-            {aiWarning ? 'Tắt thử nghiệm AI' : 'Thử nghiệm cảnh báo AI'}
+            Kiểm tra AI
           </Button>
           <Button
             variant="primary"
@@ -224,7 +264,7 @@ public void ConfigureServices(IServiceCollection services)
           </select>
 
           <Input
-            placeholder="Tags phân cách bằng dấu phẩy"
+            placeholder="Tags, vd: dotnet10, microservices"
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
             className="w-1/2 text-xs font-mono"
@@ -255,7 +295,7 @@ public void ConfigureServices(IServiceCollection services)
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   className="w-full flex-1 min-h-[440px] p-4 bg-surface-bg text-text-main font-mono text-xs leading-relaxed resize-y focus:outline-none focus:ring-1 focus:ring-brand-primary"
-                  placeholder="Nhập nội dung markdown chuẩn: **in đậm**, *nghiêng*, ## tiêu đề, ```cpp khối code..."
+                  placeholder={CONTENT_PLACEHOLDER}
                 />
               </div>
             )}

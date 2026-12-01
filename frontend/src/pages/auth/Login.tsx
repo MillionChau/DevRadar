@@ -8,8 +8,8 @@ import { useAuth } from '../../context/AuthContext';
 import { recordActivity } from '../../utils/activityLogger';
 
 export const Login: React.FC = () => {
-  const [email, setEmail] = useState('chautantan@devradar.io');
-  const [password, setPassword] = useState('Password123!@#');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -18,12 +18,6 @@ export const Login: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as any)?.from?.pathname || '/';
-
-  const handleQuickFill = (accEmail: string) => {
-    setEmail(accEmail);
-    setPassword('Password123!@#');
-    setError('');
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,37 +93,6 @@ export const Login: React.FC = () => {
           <p className="text-xs text-text-muted">
             Truy cập nền tảng mạng xã hội và phân tích năng lực GitHub
           </p>
-        </div>
-
-        {/* Quick Fill Test Accounts */}
-        <div className="p-3 bg-surface-elevated/80 border border-surface-border rounded-btn flex flex-col gap-2">
-          <span className="text-[11px] font-semibold text-text-subtle uppercase">Đăng nhập thử nghiệm theo vai trò:</span>
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => handleQuickFill('admin@devradar.io')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-status-danger/10 text-status-danger hover:bg-status-danger/20 rounded border border-status-danger/30 transition-colors font-medium"
-            >
-              <AppIcon name="shield" size={12} />
-              <span>Admin</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickFill('moderator@devradar.io')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 rounded border border-amber-500/30 transition-colors font-medium"
-            >
-              <AppIcon name="award" size={12} />
-              <span>Moderator</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickFill('chautantan@devradar.io')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-brand-primary/10 text-brand-secondary hover:bg-brand-primary/20 rounded border border-brand-primary/30 transition-colors font-medium"
-            >
-              <AppIcon name="user" size={12} />
-              <span>Member</span>
-            </button>
-          </div>
         </div>
 
         {/* Social Login Buttons */}
