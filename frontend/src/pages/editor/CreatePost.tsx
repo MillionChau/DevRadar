@@ -10,6 +10,7 @@ import MarkdownEditorToolbar from '../../components/common/MarkdownEditorToolbar
 import { communityApi, apiClient } from '../../api';
 import { TechZone } from '../../types';
 import { toast } from '../../context/ToastContext';
+import { POST_CONTENT_MAX_LENGTH, getPostFullLength } from '../../utils/contentLimits';
 
 // Gợi ý mờ cho ô soạn thảo (không phải nội dung mặc định)
 const CONTENT_PLACEHOLDER = `## Giới thiệu giải pháp
@@ -83,6 +84,10 @@ export const CreatePost: React.FC = () => {
     }
     if (!content.trim()) {
       setErrorMessage('Vui lòng nhập nội dung bài viết');
+      return;
+    }
+    if (isOverLimit) {
+      setErrorMessage(`Bài viết dài ${fullLength.toLocaleString('vi-VN')} ký tự, vượt giới hạn ${POST_CONTENT_MAX_LENGTH.toLocaleString('vi-VN')} ký tự.`);
       return;
     }
 
@@ -160,6 +165,9 @@ export const CreatePost: React.FC = () => {
     }
   };
 
+  const fullLength = getPostFullLength(title, content);
+  const isOverLimit = fullLength > POST_CONTENT_MAX_LENGTH;
+
   const parsedTags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
 
   return (
@@ -196,6 +204,7 @@ export const CreatePost: React.FC = () => {
             size="sm"
             icon="send"
             isLoading={isSubmitting}
+            disabled={isOverLimit}
             onClick={handlePublish}
             tooltip="Xuất bản bài viết công nghệ lên cộng đồng DevRadar"
           >
@@ -288,7 +297,9 @@ export const CreatePost: React.FC = () => {
               <div className="flex flex-col h-full bg-surface-card">
                 <div className="px-4 py-2 bg-surface-elevated/30 border-b border-surface-border/60 flex items-center justify-between text-[11px] text-text-subtle font-mono">
                   <span>SOẠN THẢO MARKDOWN</span>
-                  <span>{content.length} ký tự - {content.split(/\s+/).filter(Boolean).length} từ</span>
+                  <span className={isOverLimit ? 'text-status-danger font-semibold' : ''}>
+                    {fullLength.toLocaleString('vi-VN')}/{POST_CONTENT_MAX_LENGTH.toLocaleString('vi-VN')} ký tự - {content.split(/\s+/).filter(Boolean).length} từ
+                  </span>
                 </div>
                 <textarea
                   ref={textareaRef}
