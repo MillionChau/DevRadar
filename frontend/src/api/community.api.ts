@@ -129,6 +129,27 @@ export const communityApi = {
     return res.data || res;
   },
 
+  /** Thích / bỏ thích bình luận (FR-28) — trả về { commentId, isLiked, likesCount } */
+  toggleLikeComment: async (id: string): Promise<{ commentId: string; isLiked: boolean; likesCount: number } | null> => {
+    const res = await apiClient.post<any>(`/community/api/comments/${id}/like`);
+    return res?.data ?? null;
+  },
+
+  /** Xóa bài viết của chính mình (FR-17) — tác giả hoặc Admin, soft delete */
+  deleteMyPost: async (id: string): Promise<any> => {
+    return apiClient.delete(`/community/api/Posts/${id}`);
+  },
+
+  /** Chỉnh sửa nội dung bình luận của chính mình (UC-33) */
+  updateMyComment: async (id: string, content: string): Promise<any> => {
+    return apiClient.put(`/community/api/comments/${id}`, { content });
+  },
+
+  /** Xóa bình luận của chính mình (FR-27) — tác giả hoặc Admin */
+  deleteMyComment: async (id: string): Promise<any> => {
+    return apiClient.delete(`/community/api/comments/${id}`);
+  },
+
   /** Chỉnh sửa bài viết (FR-16, UC-16) */
   updatePost: async (id: string, payload: { content: string; techZoneId?: string; tags?: string }): Promise<any> => {
     return apiClient.put(`/community/api/Posts/${id}`, payload);
