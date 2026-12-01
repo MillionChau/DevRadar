@@ -9,6 +9,7 @@ import MarkdownRenderer from '../../components/common/MarkdownRenderer';
 import MarkdownEditorToolbar from '../../components/common/MarkdownEditorToolbar';
 import { communityApi } from '../../api';
 import { toast } from '../../context/ToastContext';
+import { POST_CONTENT_MAX_LENGTH, getPostFullLength } from '../../utils/contentLimits';
 
 export const EditPost: React.FC = () => {
   const navigate = useNavigate();
@@ -80,8 +81,18 @@ app.MapReverseProxy(proxyPipeline => {
       });
   }, [id]);
 
+  const fullLength = getPostFullLength(title, content);
+  const isOverLimit = fullLength > POST_CONTENT_MAX_LENGTH;
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isOverLimit) {
+      toast.error(
+        `Bài viết dài ${fullLength.toLocaleString('vi-VN')} ký tự, vượt giới hạn ${POST_CONTENT_MAX_LENGTH.toLocaleString('vi-VN')} ký tự.`,
+        'Không thể lưu'
+      );
+      return;
+    }
     setIsSaving(true);
     const fullContent = `# ${title.trim()}\n\n${content.trim()}`;
 
@@ -138,6 +149,7 @@ app.MapReverseProxy(proxyPipeline => {
             size="sm"
             icon="check"
             isLoading={isSaving}
+            disabled={isOverLimit}
             onClick={handleSave}
             tooltip="Lưu và áp dụng các cập nhật cho bài viết"
           >
@@ -199,7 +211,9 @@ app.MapReverseProxy(proxyPipeline => {
               <div className="flex flex-col h-full bg-surface-card">
                 <div className="px-4 py-2 bg-surface-elevated/30 border-b border-surface-border/60 flex items-center justify-between text-[11px] text-text-subtle font-mono">
                   <span>NỘI DUNG SOẠN THẢO MARKDOWN</span>
-                  <span>{content.length} ký tự</span>
+                  <span className={isOverLimit ? 'text-status-danger font-semibold' : ''}>
+                    {fullLength.toLocaleString('vi-VN')}/{POST_CONTENT_MAX_LENGTH.toLocaleString('vi-VN')} ký tự
+                  </span>
                 </div>
                 <textarea
                   ref={textareaRef}
