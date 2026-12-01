@@ -9,6 +9,25 @@ interface MarkdownRendererProps {
   isTitle?: boolean;
 }
 
+/**
+ * Bảng tra username (lowercase) -> tên hiển thị, để chip @mention hiển thị cùng tên
+ * với tên tác giả bình luận. Trang nào có dữ liệu người dùng thì bọc Provider.
+ */
+export const MentionNamesContext = React.createContext<Record<string, string>>({});
+
+const MentionChip: React.FC<{ username: string }> = ({ username }) => {
+  const names = React.useContext(MentionNamesContext);
+  const displayName = names[username.toLowerCase()];
+  return (
+    <span
+      className="inline-flex items-center px-1.5 py-0.2 mx-0.5 rounded font-semibold text-brand-secondary bg-brand-primary/15 border border-brand-primary/30 text-[11px] hover:bg-brand-primary/25 cursor-pointer transition-colors shadow-xs"
+      title={`@${username}`}
+    >
+      @{displayName || username}
+    </span>
+  );
+};
+
 // Tokenizer & Syntax Highlighter for Code Blocks
 const highlightCode = (code: string, language: string): React.ReactNode => {
   const lang = (language || '').toLowerCase().trim();
@@ -314,15 +333,7 @@ export const renderInlineMarkdown = (text: string): React.ReactNode[] => {
     // User Mention @username
     else if (matchedStr.startsWith('@') && matchedStr.length > 1) {
       const username = matchedStr.substring(1);
-      parts.push(
-        <span
-          key={match.index}
-          className="inline-flex items-center px-1.5 py-0.2 mx-0.5 rounded font-semibold text-brand-secondary bg-brand-primary/15 border border-brand-primary/30 text-[11px] hover:bg-brand-primary/25 cursor-pointer transition-colors shadow-xs"
-          title={`Người dùng @${username}`}
-        >
-          @{username}
-        </span>
-      );
+      parts.push(<MentionChip key={match.index} username={username} />);
     }
 
     lastIndex = regex.lastIndex;

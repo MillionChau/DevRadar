@@ -6,7 +6,7 @@ import Badge from '../../components/common/Badge';
 import Input, { Textarea } from '../../components/common/Input';
 import { AppIcon } from '../../components/common/Icon';
 import EmptyState from '../../components/common/EmptyState';
-import MarkdownRenderer from '../../components/common/MarkdownRenderer';
+import MarkdownRenderer, { MentionNamesContext } from '../../components/common/MarkdownRenderer';
 import { Tooltip } from '../../components/common/Tooltip';
 import { Comment, Post } from '../../types';
 import { communityApi, authApi } from '../../api';
@@ -333,15 +333,35 @@ export const PostDetail: React.FC = () => {
         createdAt: dto.createdDate ? new Date(dto.createdDate).toLocaleString('vi-VN') : 'Vừa xong',
         replies: [],
       };
+      // Bình luận tạm (optimistic, id "c-...") do chính người gửi tạo trước khi server trả về
+      const isOwnTemp = (c: Comment) =>
+        c.id.startsWith('c-') &&
+        c.authorId === newComment.authorId &&
+        (c.content || '').trim() === newComment.content.trim();
+
       setComments((prev) => {
         if (dto.parentCommentId) {
-          return prev.map((c) =>
-            c.id === dto.parentCommentId && !(c.replies || []).some((r) => r.id === newComment.id)
-              ? { ...c, replies: [...(c.replies || []), newComment] }
-              : c
-          );
+          return prev.map((c) => {
+            if (c.id !== dto.parentCommentId) return c;
+            const replies = c.replies || [];
+            if (replies.some((r) => r.id === newComment.id)) return c;
+            const tempIdx = replies.findIndex(isOwnTemp);
+            if (tempIdx >= 0) {
+              const next = [...replies];
+              next[tempIdx] = newComment;
+              return { ...c, replies: next };
+            }
+            return { ...c, replies: [...replies, newComment] };
+          });
         }
-        return prev.some((c) => c.id === newComment.id) ? prev : [...prev, newComment];
+        if (prev.some((c) => c.id === newComment.id)) return prev;
+        const tempIdx = prev.findIndex(isOwnTemp);
+        if (tempIdx >= 0) {
+          const next = [...prev];
+          next[tempIdx] = { ...newComment, replies: prev[tempIdx].replies || [] };
+          return next;
+        }
+        return [...prev, newComment];
       });
     };
 
@@ -488,6 +508,14 @@ export const PostDetail: React.FC = () => {
           warning('Bình luận của bạn chứa nội dung vi phạm tiêu chuẩn an toàn (độc hại / thô tục) và đã bị ẩn để quản trị viên xét duyệt.', 'Cảnh báo kiểm duyệt');
           setComments((prev) => prev.filter((c) => c.id !== tempId));
         } else {
+          const realId: string | undefined = res?.data?.id;
+          if (realId) {
+            setComments((prev) =>
+              prev.some((c) => c.id === realId)
+                ? prev.filter((c) => c.id !== tempId) // SignalR đã thêm bản thật -> bỏ bản tạm
+                : prev.map((c) => (c.id === tempId ? { ...c, id: realId } : c))
+            );
+          }
           success('Đã đăng bình luận thành công!');
         }
       } catch (err) {
@@ -553,6 +581,21 @@ export const PostDetail: React.FC = () => {
             prevComments.map((c) => (c.id === parentCommentId ? { ...c, replies: c.replies?.filter((r) => r.id !== tempId) } : c))
           );
         } else {
+          const realId: string | undefined = res?.data?.id;
+          if (realId) {
+            setComments((prevComments) =>
+              prevComments.map((c) => {
+                if (c.id !== parentCommentId) return c;
+                const replies = c.replies || [];
+                return {
+                  ...c,
+                  replies: replies.some((r) => r.id === realId)
+                    ? replies.filter((r) => r.id !== tempId)
+                    : replies.map((r) => (r.id === tempId ? { ...r, id: realId } : r)),
+                };
+              })
+            );
+          }
           success('Đã gửi phản hồi thành công!');
         }
       } catch (err) {
@@ -561,6 +604,21 @@ export const PostDetail: React.FC = () => {
       }
     }
   };
+
+  // username (lowercase) -> tên hiển thị: chip @mention hiển thị cùng tên với tác giả bình luận
+  const mentionNames = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    const add = (a?: { userName?: string; displayName?: string }) => {
+      if (a?.userName && a.displayName && a.userName !== 'developer') map[a.userName.toLowerCase()] = a.displayName;
+    };
+    add((post as any)?.author);
+    comments.forEach((c) => {
+      add(c.author);
+      (c.replies || []).forEach((r) => add(r.author));
+    });
+    if (user) add({ userName: user.userName, displayName: user.displayName });
+    return map;
+  }, [post, comments, user]);
 
   if (isLoadingPost) {
     return (
@@ -586,6 +644,7 @@ export const PostDetail: React.FC = () => {
   }
 
   return (
+    <MentionNamesContext.Provider value={mentionNames}>
     <div className="flex flex-col lg:flex-row gap-8">
       {/* Center Post Content & Discussions (720px) */}
       <div className="flex-1 min-w-0 flex flex-col gap-6">
@@ -1093,6 +1152,7 @@ export const PostDetail: React.FC = () => {
         )}
       </div>
     </div>
+    </MentionNamesContext.Provider>
   );
 };
 
