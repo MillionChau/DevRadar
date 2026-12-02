@@ -1,21 +1,114 @@
-# 🚀 Hướng Dẫn Vận Hành Hệ Thống DevRadar (DevRadar Services Run Guide)
+# 🚀 DevRadar — Kiến Trúc Hệ Thống, Thuật Toán & Hướng Dẫn Vận Hành
 
-Tài liệu này hướng dẫn chi tiết cách thiết lập, cấu hình và khởi chạy các dịch vụ (Microservices) thuộc hệ thống **DevRadar** trên môi trường Local Development cũng như bằng Docker Compose.
+**DevRadar** là nền tảng cộng đồng lập trình viên tích hợp phân tích năng lực GitHub, đánh giá sức khỏe hệ sinh thái công nghệ, kiểm duyệt nội dung tiếng Việt bằng NLP/ML và tự động sinh báo cáo kỹ thuật chuyên sâu.
 
 ---
 
-## 📐 1. Tổng Quan Kiến Trúc Hệ Thống (System Overview)
+## 📐 1. Cấu Trúc Ứng Dụng & Kiến Trúc Hạ Tầng
 
-Dự án **DevRadar** được xây dựng theo kiến trúc **Microservices** với các thành phần chính:
+### 1.1. Cấu trúc các Dịch vụ (Frontend + Microservices)
 
-| Service | Công nghệ (Stack) | Port Mặc Định (Local) | Port (Docker) | Chức năng chính |
-| :--- | :--- | :--- | :--- | :--- |
-| **CommunityService** | .NET 10 Web API, PostgreSQL | `5145` / `7002` | `5001` | Quản lý bài viết, bình luận, tương tác cộng đồng lập trình viên |
-| **QualityService** | Python 3.11, FastAPI, Elasticsearch, Scikit-learn, FastText | `8001` | `8001` | Tự động tiền xử lý, kiểm tra teencode/typo, đánh giá độc hại & tính điểm chất lượng bài viết |
-| **CrawlerGithubService** | Python 3.11, FastAPI, MongoDB, APScheduler | `8000` | `8000` | Thu thập dữ liệu repositories, xu hướng công nghệ từ GitHub API / Web |
-| **Elasticsearch** | Elasticsearch 8.11.0 | `9200` | `9200` | Tìm kiếm tri thức, làm sạch & xử lý văn bản cho QualityService |
-| **IdentityService** *(Đang phát triển)* | .NET 10 Web API | - | `5002` | Xác thực & Phân quyền người dùng (JWT/OAuth2) |
-| **NotificationService** *(Đang phát triển)* | .NET 10 Web API | - | `5003` | Gửi thông báo hệ thống, Email, Push Notifications |
+| Thành phần | Công nghệ (Stack) | Port (Docker) | Chức năng chính |
+| :--- | :--- | :--- | :--- |
+| **Frontend** (`frontend/`) | React, TypeScript, Vite, Tailwind CSS, Nginx | `3000` | Giao diện người dùng, reverse proxy API qua Nginx về Gateway & MinIO |
+| **GatewayService** (`services/GatewayService`) | .NET 10, **YARP Reverse Proxy** | `5000` (`8080`) | Cổng API tập trung, định tuyến, rate limit và tổng hợp Swagger |
+| **IdentityService** (`services/IdentityService`) | .NET 10 Web API, PostgreSQL, Redis, MinIO | Nội bộ (`8080`) | Đăng ký/đăng nhập, JWT/Refresh Token, RBAC, hồ sơ & upload avatar/cover |
+| **CommunityService** (`services/CommunityService`) | .NET 10 (Clean Architecture), PostgreSQL, SignalR | Nội bộ (`8080`) | Bài viết, bình luận, like/bookmark, follow, TechZone, Reputation/TSS, Leaderboard |
+| **NotificationService** (`services/NotificationService`) | .NET 10 Web API, PostgreSQL, RabbitMQ, SignalR | Nội bộ (`8080`) | Xử lý thông báo sự kiện bất đồng bộ và đẩy real-time |
+| **CrawlerGithubService** (`services/CrawlerGithubService`) | Python 3.12, FastAPI, MongoDB, Statsmodels, APScheduler | Nội bộ (`8000`) | Cào GitHub (REST/GraphQL), chấm điểm sức khỏe repo/ngôn ngữ, dự báo xu hướng, sinh báo cáo AI |
+| **QualityService** (`services/QualityService`) | Python 3.11, FastAPI, MongoDB, Elasticsearch, Underthesea | Nội bộ (`8001`) | Tiền xử lý, chuẩn hóa teencode/typo, phân loại IT/Toxicity & chấm điểm bài viết/bình luận |
+
+### 1.2. Kiến trúc Hạ tầng (Database-per-Service)
+
+```mermaid
+flowchart LR
+    Client["Client Browser"] --> Nginx["devradar-frontend (Nginx :3000)"]
+    Nginx -->|"API Routes"| Gateway["devradar-gateway-api (YARP :5000)"]
+    Nginx -->|"/devradar-*"| MinIO["devradar-minio (:9000)"]
+
+    Gateway --> Identity["identity-api"]
+    Gateway --> Community["community-api"]
+    Gateway --> Notification["notification-api"]
+    Gateway --> Crawler["crawler-api"]
+    Gateway --> Quality["quality-api"]
+
+    Identity --> IdDB[("identity-db (Postgres 16)")]
+    Identity --> Redis[("redis 7")]
+    Identity --> MinIO
+
+    Community --> ComDB[("community-db (Postgres 16)")]
+    Community --> Redis
+    Community --> Quality
+    Community --> Notification
+    Community <-->|"Events"| RabbitMQ["rabbitmq 3"]
+
+    Notification --> NotifDB[("notification-db (Postgres 16)")]
+    Notification <-->|"Events"| RabbitMQ
+
+    Crawler --> CrawlMongo[("crawler-mongo (Mongo 7)")]
+    Crawler --> Redis
+
+    Quality --> QualMongo[("quality-mongo (Mongo 7)")]
+    Quality --> ES[("elasticsearch 8.11")]
+    Quality <-->|"Events"| RabbitMQ
+```
+
+| Hạ tầng | Container | Port Host (Dev) | Vai trò |
+| :--- | :--- | :--- | :--- |
+| **PostgreSQL 16** (×3) | `devradar-identity-db`, `devradar-community-db`, `devradar-notification-db` | `5432`, `5433`, `5434` | Lưu trữ tách biệt dữ liệu Identity, Community và Notification |
+| **MongoDB 7** (×2) | `devradar-crawler-mongo`, `devradar-quality-mongo` | Nội bộ | Lưu repositories, snapshot lịch sử, báo cáo và log kiểm duyệt |
+| **Elasticsearch 8.11** | `devradar-elasticsearch` | Nội bộ | Hỗ trợ tìm kiếm mờ (Fuzzy) chuẩn hóa từ vựng tiếng Việt cho `QualityService` |
+| **Redis 7** | `devradar-redis` | Nội bộ | Cache phiên, dữ liệu nóng & trạng thái |
+| **RabbitMQ 3** | `devradar-rabbitmq` | Nội bộ | Message broker giao tiếp bất đồng bộ giữa các service |
+| **MinIO** | `devradar-minio` (+ `minio-init`) | `9000`, `9001` | Object storage với 3 bucket: `devradar-avatars`, `devradar-covers`, `devradar-models` |
+
+---
+
+## 🧠 1B. Thuật Toán Sử Dụng (Trọng Tâm Các Thuật Toán Trong Báo Cáo)
+
+### 1B.1. Thuật toán Sinh & Suy luận Báo cáo Kỹ thuật (`TechReportGenerator`)
+Mã nguồn: [`services/CrawlerGithubService/app/services/report_generator.py`](services/CrawlerGithubService/app/services/report_generator.py)
+
+Hệ thống sinh báo cáo vận hành theo mô hình **Hybrid 2 tầng**:
+1. **Tầng Trích xuất Ngữ cảnh Định lượng (`get_metrics_context`)**:
+   - **Nhánh `REPOSITORY`**: Truy vấn repo từ MongoDB (hoặc fetch live on-demand qua GitHub API nếu thiếu commits), đánh giá qua `RepositoryHealthModel`, tính 5 trục năng lực (Maintenance, Activity Frequency, Community Support, Technical Depth, Project Reputation), tỷ lệ `Fork-to-Star`, `Issue-to-Star`, độ ổn định commit 12 tuần (`commit_consistency_rate`) và 4 chuẩn OSS (`README`, `License`, `CI/CD`, `CONTRIBUTING`).
+   - **Nhánh `MONTHLY_TREND`**: Chấm điểm toàn bộ ngôn ngữ bằng `LanguageHealthModel`, phân nhóm `top_gainers_of_month` (theo `growth_rate_pct`), `established_market_leaders` (theo `total_stars`) và `cooling_technologies`.
+   - **Nhánh `TREND / LANGUAGE / FRAMEWORK / DEVOPS`**: Lọc tập repo khớp `target_tech`, tính `fork_to_star_ratio` và `avg_health_score` (mẫu top 15 repo qua `RepositoryHealthModel`).
+2. **Tầng Suy luận & Sinh Báo cáo (LLM + Deductive Fallback Engine)**:
+   - **LLM Generation**: Gọi AI client (`ai_client.generate_text`) kèm `metrics_snapshot`, kiểm tra hậu kiểm đầu ra (`len >= 1500` ký tự và có phần kết luận/phán quyết).
+   - **Cognitive Deductive / Heuristic Engine (`_generate_heuristic_report`)**: Kích hoạt tự động khi LLM lỗi, rate-limit hoặc bị cắt cụt. Suy luận định lượng trực tiếp để đưa ra:
+     - **Production Readiness** (`REPOSITORY`): Đạt chuẩn khi `health_score >= 80.0`, `has_license` và `has_cicd`; phân tích hành vi dev qua tỷ lệ `fork_to_star` (`>= 15%` thực chiến cao, `>= 8%` cân bằng, `< 8%` thiên về tham khảo).
+     - **Technology Radar** (`TREND` / `MONTHLY_TREND`): Phân loại 4 vòng **ADOPT / TRIAL / ASSESS / HOLD** (nhánh `TREND`: `ADOPT` khi `avg_health >= 85.0` và `fork_to_star >= 10.0`; `TRIAL` khi `avg_health >= 75.0`; còn lại `ASSESS`).
+
+### 1B.2. Đánh giá Sức khỏe Repository (`RepositoryHealthModel`)
+Mã nguồn: [`repository_health.py`](services/CrawlerGithubService/app/core_models/health/repository_health.py), [`repository_features.py`](services/CrawlerGithubService/app/core_models/features/repository_features.py)
+- **Weighted Scoring** (cấu hình trong `crawl_config.py`): `activity (0.30)` + `community (0.25)` + `maintenance (0.25)` + `growth (0.20)`.
+- **Trích xuất đặc trưng**:
+  - `activity_score` = `0.6 * commit_activity + 0.4 * recency_activity` (dựa trên `commits_30d` và `days_since_last_push`, clip `[20, 98]`).
+  - `community_score` = `0.45 * star_score + 0.35 * fork_score + 0.20 * contrib_score` chuẩn hóa `log1p` (mốc `250k` stars, `40k` forks, `500` contributors, clip `[20, 98]`).
+  - `maintenance_score` = `0.65 * issue_resolution_rate + 0.35 * stability_score` (tách rời recency để không trùng lặp với Activity, clip `[25, 98]`).
+  - `growth_score`: **Tanh Scaling** `55.0 + 35.0 * tanh((star_growth_rate - 0.06) * 10.0)` (clip `[30, 94]`).
+- **Xếp loại**: `HEALTHY (>= 80)`, `MODERATE (>= 60)`, `AT_RISK (>= 40)`, `CRITICAL (< 40)`; hạng `A+ (>= 85)`, `A (>= 75)`, `B (>= 60)`, `C (< 60)`.
+
+### 1B.3. Đánh giá Sức khỏe Ngôn ngữ V3 (`LanguageHealthModel`)
+Mã nguồn: [`language_health.py`](services/CrawlerGithubService/app/core_models/health/language_health.py), [`language_features.py`](services/CrawlerGithubService/app/core_models/features/language_features.py)
+- **Weighted Scoring**: `density (0.15)`, `popularity (0.25)`, `ecosystem (0.35)`, `growth (0.25)`. Khi `INSUFFICIENT_HISTORY`, tự động tái phân bổ trọng số trên 3 trục `Stock + Flow`.
+- **Chuẩn hóa 3 chiều**:
+  - **Stock**: `popularity` & `repo_density` chuẩn hóa `log1p` theo *Universal Reference Scale* cố định.
+  - **Flow**: `0.50 * coverage_pct + 0.35 * intensity_score + 0.15 * fork_depth`.
+  - **Momentum**: Tanh Scaling trên trung bình tăng trưởng repo/star, kèm **Fallback Ladder 4 tầng** cho Robust Z-score (`MAD -> IQR -> Percentile Rank -> 0.0`) và **Confidence Score** `[0.20, 1.0]` theo cỡ mẫu (`N < 10 / 30 / 100`), lịch sử và `jaccard_similarity`.
+
+### 1B.4. Phân tích Xu hướng & Dự báo Chuỗi thời gian
+Mã nguồn: [`trend_analyzer.py`](services/CrawlerGithubService/app/core_models/trend/trend_analyzer.py), [`arima_model.py`](services/CrawlerGithubService/app/core_models/forecasting/arima_model.py)
+- **Phân loại Xu hướng (`TechnologyTrendAnalyzer`)**: Tính `growth_rate` kỳ gần nhất và `momentum` (chênh lệch Moving Average ngắn `[-2:]` vs dài `[-4:]`), phân loại `EMERGING` (`growth_rate > 0.015` & `momentum > 0.01`), `GROWING` (`> 0.003`), `STABLE` (`>= -0.003`), `DECLINING` (`< -0.003`).
+- **Dự báo Chuỗi thời gian (`TimeSeriesForecastModel`)**: Cơ chế fallback 3 tầng:
+  1. **Holt's Damped Linear Trend (Exponential Smoothing)** (`statsmodels`) kèm `MAPE`, `RMSE` in-sample và dải tin cậy 95%.
+  2. **ARIMA(1, 1, 0) with Drift**.
+  3. **Linear Momentum Regression** (`np.polyfit` với hệ số giảm chấn `0.85`).
+
+### 1B.5. Kiểm duyệt & Chấm điểm Chất lượng Nội dung (`QualityPipeline`)
+Mã nguồn: [`pipeline.py`](services/QualityService/app/pipeline/pipeline.py), [`scorer.py`](services/QualityService/app/pipeline/scorer.py)
+- **Pipeline 6 bước**: `TextCleaner` (bảo vệ code block/URL) → `TextNormalizer` (**Aho-Corasick** + **Elasticsearch Fuzzy** chuẩn hóa teencode/typo) → `VietnameseTokenizer` (**Underthesea**) → `ClassifierPipeline` (phân loại IT vs Non-IT & Toxicity `safe/suspicious/toxic`) → `QualityAnalyzerEngine` (Rule Engine) → `QualityScorer` (Weighted Scoring: `relevance 0.25`, `readability 0.20`, `structure 0.20`, `safety 0.20`, `content_quality 0.15`; tách ngưỡng cho `post` và `comment`).
 
 ---
 
